@@ -2,10 +2,11 @@
 (function () {
   'use strict';
 
-  var KEY = 'pre-ojt-v2';
-  var OLD_KEY = 'pre-ojt-v1';
-  var RN = 5;                                  /* 5일차 OJT */
-  var DAY_LABEL = ['기초·우선순위', '핵심 실무 처리', '문서·데이터·규정', '협업·고객·소통', '돌발·위기 대응'];
+  var KEY = 'pre-ojt-v3';
+  var OLD_KEYS = ['pre-ojt-v2', 'pre-ojt-v1'];
+  var RN = 6;                                  /* 6일차 OJT (6일차 = 실전 워크숍) */
+  var WS_DAY = 6;                              /* 핸즈온 워크숍 날짜 */
+  var DAY_LABEL = ['기초·우선순위', '핵심 실무 처리', '문서·데이터·규정', '협업·고객·소통', '돌발·위기 대응', '손으로 직접 해 보기'];
   var PASS = 0.7;
 
   /* ───────── 접속 시점 날짜 ───────── */
@@ -35,16 +36,20 @@
   }
   function todayLabel() { return (NOW.getMonth() + 1) + '월 ' + NOW.getDate() + '일 (' + WD[NOW.getDay()] + ')'; }
 
-  /* 4~5일차 확장 미션 병합 + 날짜 토큰 치환 */
+  /* 4~5일차 확장 미션 + 6일차 실전 워크숍 병합 + 날짜 토큰 치환 */
   JOBS.forEach(function (job) {
     if (typeof EXTRA_ROUNDS !== 'undefined' && EXTRA_ROUNDS[job.id]) {
       job.rounds = job.rounds.concat(EXTRA_ROUNDS[job.id]);
+    }
+    if (typeof WORKSHOP_ROUNDS !== 'undefined' && WORKSHOP_ROUNDS[job.id]) {
+      job.rounds = job.rounds.concat(WORKSHOP_ROUNDS[job.id]);
     }
     job.rounds.forEach(function (m) { deepDates(m); });
   });
   var TOTAL = JOBS.reduce(function (a, j) { return a + j.rounds.length; }, 0);
 
   var S = load();
+  if (MIGRATED) save();
   var cur = null;
   var timers = [];
 
@@ -60,14 +65,18 @@
   }
 
   /* ───────── state ───────── */
+  var MIGRATED = false;
   function load() {
     var o = null;
     try {
-      var raw = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY);
+      var raw = localStorage.getItem(KEY);
+      for (var i = 0; !raw && i < OLD_KEYS.length; i++) raw = localStorage.getItem(OLD_KEYS[i]);
       if (raw) o = JSON.parse(raw);
+      if (raw && !localStorage.getItem(KEY)) MIGRATED = true;
     } catch (e) { o = null; }
-    if (!o || !o.jobs) o = { v: 2, jobs: {} };
-    o.v = 2;
+    if (!o || !o.jobs) o = { v: 3, jobs: {} };
+    o.v = 3;
+    /* v2(5칸) → v3(6칸): 기존 1~5일차 기록은 그대로 두고 6일차 칸만 채웁니다 */
     Object.keys(o.jobs).forEach(function (k) { pad(o.jobs[k]); });
     return o;
   }
@@ -83,6 +92,7 @@
     while (j.attempts.length < RN) j.attempts.push(0);
     return j;
   }
+  function dayName(ri) { return ri + 1 === WS_DAY ? '워크숍' : (ri + 1) + '일차'; }
   function js(jobId) {
     if (!S.jobs[jobId]) S.jobs[jobId] = { best: [], attempts: [], checks: [] };
     return pad(S.jobs[jobId]);
@@ -304,7 +314,7 @@
         '<div class="art-body">' + body +
           '<aside class="art-memo"><span>현장 메모 · 한 줄</span><p>' + esc(a.memo) + '</p></aside>' +
         '</div>' +
-        (job ? '<div class="art-cta"><div><b>' + job.icon + ' ' + esc(job.name) + ' 5일차 미션</b><p>읽은 내용을 실제 업무 화면에서 직접 판단해 보세요.</p></div>' +
+        (job ? '<div class="art-cta"><div><b>' + job.icon + ' ' + esc(job.name) + ' 6일차까지 미션</b><p>읽은 내용을 실제 업무 화면에서 직접 판단하고, 6일차에서 직접 써 보세요.</p></div>' +
           '<button class="btn primary" id="art-play">미션 해 보기 →</button></div>' : '') +
         (otherHtml ? '<section class="art-more"><h2>' + esc(job ? job.name : '이 직무') + '의 다른 아티클</h2>' + otherHtml + '</section>' : '') +
         '<div class="arts-foot"><button class="btn ghost" id="art-all">실무 아티클 33편 전체 보기</button></div>' +
@@ -355,7 +365,8 @@
         '</div>' +
         '<div class="job-art"><button class="art-mini" data-arts="' + job.id + '" title="' + esc(job.name) + ' 실무 아티클">' +
           '<span>📝 실무 아티클 ' + (A_BY_JOB[job.id] || []).length + '편</span><i>읽기 →</i></button></div>' +
-        '<div class="job-foot"><div class="pips">' + dots + '<span class="pip-label">' + done + '/' + job.rounds.length + ' 완료</span></div>' +
+        '<div class="job-ws"><span>🎯</span> 6일차 실전 워크숍 — 예시를 분해하고 직접 씁니다</div>' +
+        '<div class="job-foot"><div class="pips">' + dots + '<span class="pip-label">' + done + '/' + job.rounds.length + ' 라운드</span></div>' +
         '<span class="job-btn">' + btn + ' →</span></div>' +
         '</article>';
     }).join('');
@@ -365,7 +376,7 @@
         '<div class="wrap">' +
           '<p class="kicker">PRE-OJT · 취업 전 실전 연습관</p>' +
           '<h1>출근하기 전에,<br>11개 직무를 <em>실제 화면</em>으로 미리 일해 봅니다.</h1>' +
-          '<p class="hero-lead">상식 퀴즈가 아닙니다. 수신함, 작업표준서, 민원 창구, POS, 견적서를 그대로 마주하고 판단합니다. 8가지 과학 원리로 설계한 5일차 프로그램을 마치면, 첫 출근의 낯섦이 줄어듭니다.</p>' +
+          '<p class="hero-lead">상식 퀴즈가 아닙니다. 수신함, 작업표준서, 민원 창구, POS, 견적서를 그대로 마주하고 판단합니다. 5일차까지는 현장 판단을, 6일차는 잘 된 예시를 뜯고 내 손으로 광고·메일·보고서·일지를 만들어 보는 <b>실전 워크숍</b>입니다.</p>' +
           '<p class="hero-note">입사 후 실제 <b>OJT(직장 내 교육)</b>에 들어가기 전, 미리 겪어 보는 온라인 직무 시뮬레이션입니다. 학술·실무 분류로는 <b>Off‑JT</b>(직장 밖 훈련)와 <b>RJP</b>(현실적 직무 안내)에 해당합니다.</p>' +
           '<div class="hero-cta"><button class="btn primary" id="cta-start">직무 고르기</button>' +
           '<button class="btn ghost" data-open-theory>이론 가이드 보기</button></div>' +
@@ -394,7 +405,7 @@
         '</div>' +
       '</section>' +
       '<section class="jobs wrap" id="jobs">' +
-        '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 5일차 과정. 점수는 이 기기에 저장되고, 틀린 날짜는 다시 도전할 수 있습니다.</p></div>' +
+        '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 6일차 과정 — 5일차 판단 훈련 + 6일차 실전 워크숍. 점수는 이 기기에 저장되고, 틀린 날짜는 다시 도전할 수 있습니다.</p></div>' +
         '<div class="job-grid">' + cards + '</div>' +
       '</section>';
 
@@ -447,7 +458,8 @@
     var N = job.rounds.length;
     var pips = job.rounds.map(function (m, i) {
       var cls = i === ri ? 'now' : (j.best[i] != null && j.best[i] >= PASS ? 'ok' : '');
-      return '<span class="rpip ' + cls + '" title="' + esc(m.kind) + '"><i>' + (i + 1) + '</i>' + (i + 1) + '일차</span>';
+      if (i + 1 === WS_DAY) cls += ' wsd';
+      return '<span class="rpip ' + cls + '" title="' + esc(m.kind) + '"><i>' + (i + 1) + '</i>' + dayName(i) + '</span>';
     }).join('');
 
     var setupHtml = esc(mission.setup).split('\n').map(function (line) {
@@ -465,7 +477,9 @@
     }
 
     var modelHtml = '';
-    if (ri === 0) {
+    if (ri + 1 === WS_DAY) {
+      modelHtml = '<p class="fade-note ws-note-line">🎯 <b>실전 워크숍</b> — 예시를 뜯어 보고, 내 손으로 직접 써 보거나 조립합니다. 정답이 하나가 아니라 “요소가 들어갔는가”로 점검합니다.</p>';
+    } else if (ri === 0) {
       modelHtml = '<details class="model" open><summary>👤 선배의 예시 (모델링)</summary><p>' + esc((mission.model || '').replace(/^선배 예시: /, '')) + '</p></details>';
     } else if (ri === 1) {
       modelHtml = '<details class="model"><summary>👤 선배의 예시 다시 보기</summary><p>' + esc((mission.model || '').replace(/^선배 예시: /, '')) + '</p></details>';
@@ -476,8 +490,10 @@
     }
 
     var hintHtml = '';
-    if (ri < 3 && mission.hints && mission.hints.length) {
+    if (mission.hints && mission.hints.length && ri < 3) {
       hintHtml = '<div class="hints"><button class="link" id="hint-btn">💡 힌트 보기 (스캐폴딩)</button><ul id="hint-list"></ul></div>';
+    } else if (mission.hints && mission.hints.length) {
+      hintHtml = '<div class="hints"><button class="link" id="hint-btn">💡 선배의 작업 팁 보기</button><ul id="hint-list"></ul></div>';
     }
 
     main.innerHTML =
@@ -485,7 +501,7 @@
         '<div class="play-top">' +
           '<button class="link back" id="back">← 직무 목록</button>' +
           '<div class="play-id"><span class="job-chip" style="--jc:' + job.color + '">' + job.icon + ' ' + esc(job.name) + '</span>' +
-          '<span class="round-count">' + (ri + 1) + '일차 / ' + N + '</span></div>' +
+          '<span class="round-count">' + dayName(ri) + ' / ' + N + '</span></div>' +
         '</div>' +
         '<div class="round-bar"><div class="round-progress"><i style="width:' + ((ri) / N * 100) + '%"></i></div>' +
         '<div class="rpips">' + pips + '</div></div>' +
@@ -494,7 +510,7 @@
           '<h1>' + esc(mission.title) + '</h1>' +
           '<p class="fit">' + esc(mission.fit) + '</p>' +
         '</header>' +
-        '<div class="sim-bar"><span class="sim-day">' + (ri + 1) + '일차 <em>· ' + DAY_LABEL[ri] + '</em></span>' +
+        '<div class="sim-bar"><span class="sim-day">' + dayName(ri) + ' <em>· ' + DAY_LABEL[ri] + '</em></span>' +
         '<span class="sim-date">시뮬레이션 기준일 <b>오늘 ' + todayLabel() + '</b></span></div>' +
         '<div class="scene">' +
           '<div class="scene-bar"><span class="sdot"></span><span class="sdot"></span><span class="sdot"></span>' +
@@ -511,7 +527,7 @@
 
     document.getElementById('back').addEventListener('click', renderHome);
     scrollTop();
-    if (ri < 3 && mission.hints) {
+    if (mission.hints && mission.hints.length) {
       var hi = 0;
       document.getElementById('hint-btn').addEventListener('click', function () {
         var list = document.getElementById('hint-list');
@@ -539,6 +555,9 @@
   function mount(mission, stage, answer, ready, lock) {
     var t = mission.type, p = mission.payload;
     stage.className = 'stage st-' + t;
+
+    if (t === 'decompose_write') { mountWsWrite(mission, stage, answer, ready); return; }
+    if (t === 'builder_lab') { mountWsBuild(mission, stage, answer, ready); return; }
 
     if (t === 'triage') {
       stage.innerHTML = p.items.map(function (it) {
@@ -839,9 +858,389 @@
     }
   }
 
+  /* ═════════════ 실전 워크숍(6일차) — 핸즈온 엔진 ═════════════
+     A) decompose_write : 예시 분해 → 직접 작성 → 실시간 요소 점검 → 결과 카드 미리보기
+     B) builder_lab     : 실무 산출물 항목·수치 조립 → 자동 진단 → 산출물 미리보기
+     두 엔진 모두 cur.locked를 지키고, 판정 전에는 정답을 알려 주지 않습니다. */
+
+  function wsText(obj, id) {
+    var v = obj && obj[id];
+    return typeof v === 'string' ? v : '';
+  }
+  function wsAll(fields, mission) {
+    return (mission.payload.fields || []).map(function (f) { return wsText(fields, f.id); }).join('\n');
+  }
+  function wsSentences(t) {
+    return String(t).replace(/\s+/g, ' ').split(/[.!?。！？\n]+/).map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 1; });
+  }
+  function wsCheckPass(c, fields, mission) {
+    var t = (c.field ? wsText(fields, c.field) : wsAll(fields, mission)).replace(/\r/g, '');
+    var low = t.toLowerCase(), n = t.trim().length, i, ss;
+    switch (c.kind) {
+      case 'hasAny':
+        return (c.value || []).some(function (v) { return low.indexOf(String(v).toLowerCase()) > -1; });
+      case 'noneOf':
+        return !(c.value || []).some(function (v) { return low.indexOf(String(v).toLowerCase()) > -1; });
+      case 'hasNumber':
+        return /[0-9]/.test(t);
+      case 'regex':
+        try { return new RegExp(c.value).test(t); } catch (e) { return false; }
+      case 'minLen':
+        return n >= c.n;
+      case 'maxLen':
+        return n > 0 && n <= c.n;
+      case 'sentenceMax':
+        ss = wsSentences(t);
+        return ss.length > 0 && (ss.reduce(function (a, s) { return a + s.length; }, 0) / ss.length) <= c.n;
+      case 'firstSentenceMax':
+        ss = wsSentences(t);
+        return ss.length > 0 && ss[0].length <= c.n;
+      case 'qmark':
+        return /[?？]/.test(t);
+      case 'maxCount':
+        return t.split(c.value).length - 1 <= c.n;
+      case 'notStartWith':
+        for (i = 0; i < (c.value || []).length; i++) {
+          if (low.trim().indexOf(String(c.value[i]).toLowerCase()) === 0) return false;
+        }
+        return n > 0;
+    }
+    return false;
+  }
+  function wsCheckHint(c) {
+    switch (c.kind) {
+      case 'maxLen': return c.n + '자 이내로 줄여 보세요. 짧을수록 읽힙니다.';
+      case 'minLen': return c.n + '자 이상 채워야 합니다. 지금은 짧습니다.';
+      case 'hasAny': return '‘' + (c.value || []).slice(0, 3).join(' · ') + '’ 중 하나가 들어가야 합니다.';
+      case 'noneOf': return '빼야 할 표현: ' + (c.value || []).slice(0, 4).join(', ');
+      case 'hasNumber': return '숫자를 하나 넣어 보세요. 숫자는 기억에 남고 신뢰를 만듭니다.';
+      case 'regex': return '날짜(예: ' + fillDates('{MD}') + ')나 요일을 숫자로 넣어 보세요.';
+      case 'sentenceMax': return '문장을 짧게 끊어 보세요. 한 문장에 한 가지 일만.';
+      case 'firstSentenceMax': return '첫 문장을 ' + c.n + '자 이내로 줄이세요. 결론부터.';
+      case 'qmark': return '물음표로 묻는 문장이 필요합니다.';
+      case 'maxCount': return '‘' + c.value + '’는 ' + c.n + '개 이하로 줄이세요.';
+      case 'notStartWith': return '인사 대신 결론으로 시작하세요.';
+    }
+    return '다시 확인해 보세요.';
+  }
+  function wsRulePass(r, b) {
+    if (r.kind === 'exactlyOne') {
+      return r.fields.filter(function (f) { return b[f] === r.value; }).length === 1;
+    }
+    return false;
+  }
+
+  /* 결과 카드 미리보기 — 내가 쓴 글이 실제 화면에서 어떻게 보이는지 */
+  function wsPreview(pv, fields) {
+    function v(id) {
+      var s = wsText(fields, id).trim();
+      return s ? esc(s).replace(/\n/g, '<br>') : '<i class="pv-empty">아직 쓰지 않았습니다</i>';
+    }
+    if (pv.kind === 'email') {
+      return '<div class="pv pv-mail"><div class="pv-top"><span class="pv-ic">✉</span><b>메일 미리보기</b><span class="pv-live">수신자 화면</span></div>' +
+        '<div class="pv-rows"><div><span>받는 사람</span><b>' + esc(pv.to || '') + '</b></div>' +
+        '<div><span>보낸 사람</span><b>' + esc(pv.from || '') + '</b></div>' +
+        '<div class="pv-subj"><span>제목</span><b>' + v(pv.subject) + '</b></div></div>' +
+        '<div class="pv-body">' + v(pv.body) + '</div></div>';
+    }
+    if (pv.kind === 'sns') {
+      return '<div class="pv pv-sns"><div class="pv-acct"><span class="pv-av">P</span><div><b>' + esc(pv.name) + '</b><small>' + esc(pv.handle) + '</small></div><span class="pv-live">광고</span></div>' +
+        '<div class="pv-img"><span>이미지 자리</span></div>' +
+        '<div class="pv-cap"><b>' + v(pv.hook) + '</b><div>' + v(pv.body) + '</div></div>' +
+        '<div class="pv-cta">' + esc(pv.cta || '자세히 보기') + '</div></div>';
+    }
+    if (pv.kind === 'dm') {
+      return '<div class="pv pv-dm"><div class="pv-top"><span class="pv-ic">✉</span><b>첫 메일 미리보기</b><span class="pv-live">' + esc(pv.to || '') + '</span></div>' +
+        '<div class="pv-dm-head"><span class="pv-av sm">B</span><div><b>' + esc(pv.to || '') + '</b><small>본문 첫 3줄</small></div></div>' +
+        (pv.lines || []).map(function (id) { return '<div class="pv-bubble">' + v(id) + '</div>'; }).join('') + '</div>';
+    }
+    if (pv.kind === 'review') {
+      var st = Math.max(0, Math.min(5, pv.stars || 1));
+      return '<div class="pv pv-rv"><div class="pv-rv-head"><span class="pv-av sm">손</span><div><b>' + esc(pv.reviewer) + '</b><small>' + new Array(st + 1).join('★') + new Array(6 - st).join('☆') + '</small></div></div>' +
+        '<p class="pv-rv-text">' + esc(pv.review) + '</p>' +
+        '<div class="pv-reply"><span>' + esc(pv.owner || '매장 답변') + '</span><div>' + v(pv.reply) + '</div></div></div>';
+    }
+    if (pv.kind === 'press') {
+      return '<div class="pv pv-press"><div class="pv-press-top"><b>' + esc(pv.org) + '</b><span>' + esc(pv.date) + '</span></div>' +
+        '<p class="pv-press-kicker">보도자료 · 즉시 배포</p>' +
+        '<h4>' + v(pv.title) + '</h4>' +
+        '<p class="pv-lead">' + v(pv.lead) + '</p>' +
+        '<div class="pv-body">' + v(pv.body) + '</div></div>';
+    }
+    if (pv.kind === 'lesson') {
+      return '<div class="pv pv-lesson"><div class="pv-lesson-top"><span>' + esc(pv.grade) + '</span><span class="pv-live">수업 자료</span></div>' +
+        '<h4>' + esc(pv.title) + '</h4>' +
+        '<div class="pv-body">' + v(pv.body) + '</div>' +
+        '<div class="pv-q"><b>확인 질문</b><div>' + v(pv.question) + '</div></div></div>';
+    }
+    return '';
+  }
+
+  /* A) 분해 → 직접 작성 */
+  function mountWsWrite(mission, stage, answer, ready) {
+    var p = mission.payload;
+    answer.match = {};
+    answer.fields = {};
+    var step = p.step || ['예시 분해', '직접 작성'];
+    var seq = p.seq || p.segments.map(function (_, i) { return i; });
+
+    var legend = p.tags.map(function (t) {
+      return '<span class="ws-lg"><b>' + esc(t.label) + '</b>' + esc(t.desc || '') + '</span>';
+    }).join('');
+
+    var sampleBody = p.segments.map(function (s) { return '<p>' + esc(s.text) + '</p>'; }).join('');
+
+    var segHtml = seq.map(function (k) {
+      var s = p.segments[k];
+      return '<div class="ws-seg" data-seg="' + s.id + '">' +
+        '<p class="seg-t">' + esc(s.text) + '</p>' +
+        '<div class="seg-tags">' + p.tags.map(function (t) {
+          return '<button type="button" class="tagbtn" data-seg="' + s.id + '" data-tag="' + t.id + '">' + esc(t.label) + '</button>';
+        }).join('') + '</div></div>';
+    }).join('');
+
+    var fieldsHtml = p.fields.map(function (f) {
+      return '<label class="ws-field"><span class="wf-label">' + esc(f.label) + '</span>' +
+        '<textarea class="ws-input" data-f="' + f.id + '" rows="' + (f.rows || 3) + '" maxlength="' + (f.max || 800) + '" placeholder="' + esc(f.placeholder || '') + '"></textarea>' +
+        '<small class="wf-count" data-c="' + f.id + '">0 / ' + (f.max || 800) + '</small></label>';
+    }).join('');
+
+    var checksHtml = p.checks.map(function (c) {
+      return '<span class="ws-ck" data-ck="' + c.id + '">○ ' + esc(c.label) + '</span>';
+    }).join('');
+
+    stage.innerHTML =
+      '<div class="ws">' +
+        '<div class="ws-bar"><span class="ws-step-no">STEP 1</span><b>' + esc(step[0]) + '</b><span class="ws-prog" id="ws-prog">0/' + p.segments.length + '</span></div>' +
+        '<div class="ws-legend">' + legend + '</div>' +
+        '<div class="ws-sample ws-sample-' + p.preview.kind + '">' +
+          '<div class="ws-sample-top"><span>' + esc(p.sample.channel) + '</span><span class="ws-badge">예시</span></div>' +
+          (p.sample.title ? '<div class="ws-sample-title">' + esc(p.sample.title) + '</div>' : '') +
+          '<div class="ws-sample-body">' + sampleBody + '</div>' +
+        '</div>' +
+        '<p class="ws-help">아래 문장마다 <b>어떤 역할</b>인지 골라 보세요. 순서는 예시와 다릅니다.</p>' +
+        '<div class="ws-segs">' + segHtml + '</div>' +
+        '<div class="ws-bar"><span class="ws-step-no">STEP 2</span><b>' + esc(step[1]) + '</b></div>' +
+        '<div class="ws-brief"><b>' + esc(p.brief.title) + '</b><ul>' + p.brief.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>' +
+        '<div class="ws-fields">' + fieldsHtml + '</div>' +
+        '<div class="ws-check-head">자동 점검 <span id="ws-ok">0/' + p.checks.length + '</span><small>글자수·필수 요소를 실시간으로 봅니다. 판정 후 항목별 해설이 나옵니다.</small></div>' +
+        '<div class="ws-checks" id="ws-checks">' + checksHtml + '</div>' +
+        '<div class="ws-pv-head">결과 카드 미리보기 <span>내가 쓴 글이 실제 화면에서 어떻게 보이는지</span></div>' +
+        '<div class="ws-preview" id="ws-preview"></div>' +
+      '</div>';
+
+    function paintChecks() {
+      var ok = 0;
+      p.checks.forEach(function (c) {
+        var pass = wsCheckPass(c, answer.fields, mission);
+        if (pass) ok++;
+        var node = stage.querySelector('[data-ck="' + c.id + '"]');
+        if (node) {
+          node.className = 'ws-ck' + (pass ? ' on' : '');
+          node.innerHTML = (pass ? '✓ ' : '○ ') + esc(c.label);
+        }
+      });
+      var t = stage.querySelector('#ws-ok');
+      if (t) t.textContent = ok + '/' + p.checks.length;
+    }
+    function paintPreview() {
+      var box = stage.querySelector('#ws-preview');
+      if (box) box.innerHTML = wsPreview(p.preview, answer.fields);
+    }
+    function sync() {
+      var matched = p.segments.every(function (s) { return !!answer.match[s.id]; });
+      var filled = p.fields.every(function (f) { return wsText(answer.fields, f.id).trim().length >= (f.min || 1); });
+      var b = document.getElementById('submit');
+      if (b) b.disabled = !(matched && filled);
+      var note = document.getElementById('action-note');
+      if (note) {
+        note.textContent = !matched ? '문장 ' + p.segments.length + '개의 역할을 모두 고르세요.'
+          : (!filled ? '모든 칸을 채우면 판정할 수 있습니다.' : '판정을 누르면 요소 점검 결과와 1분 코칭이 나옵니다.');
+      }
+    }
+
+    Array.prototype.forEach.call(stage.querySelectorAll('.tagbtn'), function (btn) {
+      btn.addEventListener('click', function () {
+        if (cur.locked) return;
+        var sid = btn.dataset.seg;
+        answer.match[sid] = btn.dataset.tag;
+        Array.prototype.forEach.call(stage.querySelectorAll('.tagbtn[data-seg="' + sid + '"]'), function (b2) {
+          b2.classList.toggle('on', b2 === btn);
+        });
+        var row = stage.querySelector('.ws-seg[data-seg="' + sid + '"]');
+        if (row) row.classList.add('done');
+        var n = 0;
+        p.segments.forEach(function (s) { if (answer.match[s.id]) n++; });
+        var prog = stage.querySelector('#ws-prog');
+        if (prog) prog.textContent = n + '/' + p.segments.length;
+        sync();
+      });
+    });
+
+    Array.prototype.forEach.call(stage.querySelectorAll('.ws-input'), function (inp) {
+      inp.addEventListener('input', function () {
+        if (cur.locked) return;
+        var id = inp.dataset.f;
+        answer.fields[id] = inp.value;
+        var f = p.fields.filter(function (x) { return x.id === id; })[0];
+        var c = stage.querySelector('[data-c="' + id + '"]');
+        if (c && f) c.textContent = inp.value.length + ' / ' + (f.max || 800);
+        paintChecks();
+        paintPreview();
+        sync();
+      });
+    });
+
+    paintChecks();
+    paintPreview();
+    sync();
+  }
+
+  /* B) 실무 산출물 조립 */
+  function mountWsBuild(mission, stage, answer, ready) {
+    var p = mission.payload;
+    answer.b = {};
+    var step = p.step || ['자료 읽기', '산출물 조립'];
+
+    var buildHtml = p.build.map(function (it) {
+      var head = '<span class="wf-label">' + esc(it.label) + '</span>';
+      if (it.kind === 'text') {
+        return '<label class="ws-field">' + head +
+          '<textarea class="ws-input" data-b="' + it.id + '" rows="' + (it.rows || 3) + '" maxlength="' + (it.max || 900) + '" placeholder="' + esc(it.placeholder || '') + '"></textarea>' +
+          '<small class="wf-count" data-bc="' + it.id + '">0자</small></label>';
+      }
+      if (it.kind === 'number') {
+        return '<div class="ws-field">' + head + '<div class="wb-num">' +
+          '<input class="ws-input" type="number" inputmode="decimal" data-b="' + it.id + '" placeholder="0">' +
+          '<span class="wb-unit">' + esc(it.unit || '') + '</span></div></div>';
+      }
+      if (it.kind === 'select') {
+        return '<label class="ws-field">' + head +
+          '<select class="ws-input" data-b="' + it.id + '"><option value="">선택하세요</option>' +
+          it.options.map(function (o) { return '<option value="' + o.v + '">' + esc(o.label) + '</option>'; }).join('') +
+          '</select></label>';
+      }
+      if (it.kind === 'multi') {
+        return '<div class="ws-field">' + head + '<div class="ws-multi" data-bm="' + it.id + '">' +
+          it.options.map(function (o) {
+            return '<button type="button" class="ws-multi-btn" data-b="' + it.id + '" data-o="' + o.id + '">' + esc(o.label) + '</button>';
+          }).join('') + '</div></div>';
+      }
+      return '';
+    }).join('');
+
+    var ruleHtml = (p.rules && p.rules.length)
+      ? '<div class="ws-rule-head">자동 진단</div><div class="ws-rules" id="ws-rules"></div>'
+      : '';
+
+    stage.innerHTML =
+      '<div class="ws">' +
+        '<div class="ws-bar"><span class="ws-step-no">STEP 1</span><b>' + esc(step[0]) + '</b></div>' +
+        '<div class="ws-brief"><b>' + esc(p.brief.title) + '</b><ul>' + p.brief.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>' +
+        '<div class="ws-bar"><span class="ws-step-no">STEP 2</span><b>' + esc(step[1]) + '</b><span class="ws-prog" id="ws-prog">0/' + p.build.length + '</span></div>' +
+        '<div class="ws-build">' + buildHtml + '</div>' +
+        ruleHtml +
+        '<div class="ws-pv-head">' + esc(p.deliverable.title) + ' 미리보기 <span>빈 항목은 판정 전에 모두 채워야 합니다</span></div>' +
+        '<div class="ws-preview" id="ws-preview"></div>' +
+      '</div>';
+
+    function val(id) { return answer.b[id]; }
+    function filledCount() {
+      var n = 0;
+      p.build.forEach(function (it) {
+        var v2 = val(it.id);
+        if (it.kind === 'multi') {
+          var any = false;
+          Object.keys(v2 || {}).forEach(function (k) { if (v2[k]) any = true; });
+          if (any) n++;
+        } else if (it.kind === 'number') {
+          if (v2 !== undefined && v2 !== '') n++;
+        } else if (v2 && String(v2).trim()) n++;
+      });
+      return n;
+    }
+    function paintRules() {
+      var box = stage.querySelector('#ws-rules');
+      if (!box) return;
+      box.innerHTML = (p.rules || []).map(function (r) {
+        var pass = wsRulePass(r, answer.b);
+        return '<div class="ws-rule ' + (pass ? 'on' : '') + '"><span>' + (pass ? '✓' : '!') + '</span><div><b>' + esc(r.label) + '</b>' +
+          (pass ? '' : '<small>' + esc(r.note || '') + '</small>') + '</div></div>';
+      }).join('');
+    }
+    function paintPreview() {
+      var box = stage.querySelector('#ws-preview');
+      if (!box) return;
+      var rows = p.build.map(function (it) {
+        var html = '';
+        if (it.kind === 'multi') {
+          var picked = answer.b[it.id] || {};
+          html = it.options.filter(function (o) { return picked[o.id]; }).map(function (o) { return esc(o.label); }).join(' · ');
+        } else if (it.kind === 'select') {
+          var sel = answer.b[it.id];
+          var opt = it.options.filter(function (o) { return o.v === sel; })[0];
+          html = opt ? esc(opt.label) : '';
+        } else if (it.kind === 'number') {
+          var nv = answer.b[it.id];
+          html = (nv === undefined || nv === '') ? '' : esc(String(nv)) + ' ' + esc(it.unit || '');
+        } else {
+          html = esc(wsText(answer.b, it.id)).replace(/\n/g, '<br>');
+        }
+        return '<div class="pv-row"><span>' + esc(it.label) + '</span><div>' + (html || '<i class="pv-empty">미입력</i>') + '</div></div>';
+      }).join('');
+      box.innerHTML = '<div class="pv pv-doc"><div class="pv-doc-top"><span class="pv-ic">📄</span><b>' + esc(p.deliverable.title) + '</b><span class="pv-live">초안</span></div>' +
+        '<div class="pv-doc-body">' + rows + '</div>' +
+        '<div class="pv-doc-foot">' + esc(p.deliverable.footer || '') + '</div></div>';
+    }
+    function sync() {
+      var n = filledCount();
+      var prog = stage.querySelector('#ws-prog');
+      if (prog) prog.textContent = n + '/' + p.build.length;
+      paintRules();
+      paintPreview();
+      var b = document.getElementById('submit');
+      if (b) b.disabled = n < p.build.length;
+      var note = document.getElementById('action-note');
+      if (note) note.textContent = n < p.build.length
+        ? '빈 항목 ' + (p.build.length - n) + '개 — 모두 채우면 판정할 수 있습니다.'
+        : '판정을 누르면 항목별 진단과 1분 코칭이 나옵니다.';
+    }
+
+    Array.prototype.forEach.call(stage.querySelectorAll('.ws-input'), function (inp) {
+      inp.addEventListener('input', function () {
+        if (cur.locked) return;
+        answer.b[inp.dataset.b] = inp.value;
+        var c = stage.querySelector('[data-bc="' + inp.dataset.b + '"]');
+        if (c) c.textContent = inp.value.length + '자';
+        sync();
+      });
+      inp.addEventListener('change', function () {
+        if (cur.locked) return;
+        answer.b[inp.dataset.b] = inp.value;
+        sync();
+      });
+    });
+
+    Array.prototype.forEach.call(stage.querySelectorAll('.ws-multi-btn'), function (btn) {
+      btn.addEventListener('click', function () {
+        if (cur.locked) return;
+        var id = btn.dataset.b, o = btn.dataset.o;
+        var box = answer.b[id] || (answer.b[id] = {});
+        box[o] = !box[o];
+        btn.classList.toggle('on', box[o]);
+        sync();
+      });
+    });
+
+    sync();
+  }
+
   /* ───────── evaluate ───────── */
   function evaluate(mission, answer) {
     var t = mission.type, p = mission.payload, details = [], score = 0;
+
+    if (t === 'decompose_write' || t === 'builder_lab') return evalWorkshop(mission, answer);
 
     if (t === 'triage') {
       var okn = 0;
@@ -963,6 +1362,74 @@
     return { score: score, details: details };
   }
 
+  /* 워크숍 채점 — 분해(구조) + 자동 점검(요소), 또는 항목별 정답·규칙 진단 */
+  function evalWorkshop(mission, answer) {
+    var p = mission.payload, details = [], i;
+
+    if (mission.type === 'decompose_write') {
+      var okm = 0;
+      p.segments.forEach(function (s) {
+        var pick = answer.match ? answer.match[s.id] : null;
+        var right = p.tags.filter(function (t) { return t.id === s.tag; })[0];
+        var picked = p.tags.filter(function (t) { return t.id === pick; })[0];
+        var good = pick === s.tag;
+        if (good) okm++;
+        details.push({
+          ok: good,
+          label: '분해 — ' + (picked ? '“' + picked.label + '”' : '미선택'),
+          note: (good ? '역할을 정확히 잡았습니다. ' : '이 문장은 “‘' + right.label + '” 역할입니다. ') + '“' + s.text.slice(0, 46) + (s.text.length > 46 ? '…' : '') + '”'
+        });
+      });
+      var okc = 0;
+      p.checks.forEach(function (c) {
+        var pass = wsCheckPass(c, answer.fields || {}, mission);
+        if (pass) okc++;
+        details.push({ ok: pass, label: '점검 — ' + c.label, note: pass ? '충족했습니다.' : wsCheckHint(c) });
+      });
+      var dec = okm / p.segments.length, wr = okc / p.checks.length;
+      return { score: dec * 0.35 + wr * 0.65, details: details, parts: { dec: Math.round(dec * 100), writes: okc, total: p.checks.length } };
+    }
+
+    /* builder_lab */
+    var units = 0, sum = 0;
+    p.build.forEach(function (it) {
+      units++;
+      if (it.kind === 'text') {
+        var len = wsText(answer.b, it.id).trim().length;
+        var sc = Math.min(1, len / (it.min || 1));
+        sum += sc;
+        details.push({ ok: sc >= 1, label: it.label, note: sc >= 1 ? '충분히 작성했습니다. (' + len + '자)' : (it.min || 1) + '자 이상 써야 합니다. 지금 ' + len + '자입니다.' });
+      } else if (it.kind === 'number') {
+        var val = answer.b[it.id];
+        var goodN = val !== undefined && val !== '' && Math.abs(Number(val) - it.answer) <= (it.tol || 0);
+        sum += goodN ? 1 : 0;
+        details.push({ ok: goodN, label: it.label + ' — ' + (val === '' || val === undefined ? '미입력' : val + (it.unit || '')), note: (goodN ? '정확합니다. ' : '정답: ' + it.answer + (it.unit || '') + '. ') + (it.why || '') });
+      } else if (it.kind === 'select') {
+        var sel = answer.b[it.id];
+        var opt = it.options.filter(function (o) { return o.v === sel; })[0];
+        var rightOpt = it.options.filter(function (o) { return o.correct; })[0];
+        var goodS = !!(opt && opt.correct);
+        sum += goodS ? 1 : 0;
+        details.push({ ok: goodS, label: it.label + ' — ' + (opt ? opt.label : '미선택'), note: (goodS ? '' : '적절한 선택: ' + rightOpt.label + '. ') + ((opt && opt.why) || it.why || '') });
+      } else if (it.kind === 'multi') {
+        var picked2 = answer.b[it.id] || {};
+        var rights = it.options.filter(function (o) { return o.correct; });
+        var got = 0, wrong = 0;
+        it.options.forEach(function (o) { var on = !!picked2[o.id]; if (o.correct && on) got++; if (!o.correct && on) wrong++; });
+        var sc2 = Math.max(0, (got - wrong * 0.5) / rights.length);
+        sum += sc2;
+        details.push({ ok: sc2 >= 1, label: it.label + ' (고른 항목 ' + got + '/' + rights.length + ')', note: (wrong ? '해당 없음 ' + wrong + '개를 고랐습니다. ' : '') + '필요한 항목: ' + rights.map(function (o) { return o.label; }).join(' / ') });
+      }
+    });
+    (p.rules || []).forEach(function (r) {
+      units++;
+      var pass = wsRulePass(r, answer.b || {});
+      sum += pass ? 1 : 0;
+      details.push({ ok: pass, label: '자동 진단 — ' + r.label, note: pass ? '오류가 없습니다.' : (r.note || '') });
+    });
+    return { score: units ? sum / units : 0, details: details };
+  }
+
   function snippet(i, p) {
     var n = 0;
     for (var b = 0; b < p.blocks.length; b++) {
@@ -997,7 +1464,7 @@
       score: pct, passed: pass, attempt: j.attempts[ri]
     });
 
-    Array.prototype.forEach.call(document.querySelectorAll('.bucket-btn,.option,select,.hz,.chip-btn,#calc-input,[data-judge],.dlg-choice'), function (n) {
+    Array.prototype.forEach.call(document.querySelectorAll('.bucket-btn,.option,select,.hz,.chip-btn,#calc-input,[data-judge],.dlg-choice,.tagbtn,.ws-input,.ws-multi-btn'), function (n) {
       n.disabled = true;
       n.classList.add('locked');
     });
@@ -1009,7 +1476,15 @@
     }).join('');
 
     var nextLabel = ri < job.rounds.length - 1 ? '다음 날짜 →' : '직무 적응력 리포트 →';
+    if (ri + 1 === WS_DAY) nextLabel = '직무 적응력 리포트 →';
     var coach = m.coach;
+    var isWs = (m.type === 'decompose_write' || m.type === 'builder_lab');
+    var okN = res.details.filter(function (d) { return d.ok; }).length;
+    var sumLine = isWs
+      ? (res.parts
+        ? '분해 ' + res.parts.dec + '점 · 요소 점검 ' + res.parts.writes + '/' + res.parts.total + ' 통과 — 전체 ' + okN + '/' + res.details.length + ' 항목이 맞았습니다. '
+        : okN + '/' + res.details.length + ' 항목이 맞았습니다. ')
+      : okN + '/' + res.details.length + '개 판단이 맞았습니다. ';
     var feedback = document.getElementById('feedback');
     feedback.innerHTML =
       '<div class="result ' + (pass ? 'pass' : 'fail') + '" aria-live="polite">' +
@@ -1018,7 +1493,7 @@
         '<b>' + pct + '</b><small>점</small></div>' +
         '<div class="result-text"><p class="res-kicker">' + (pass ? '통과' : '조금 더 다듬으면 됩니다') + '</p>' +
         '<h3>' + (pass ? '핵심 판단을 잡았습니다.' : '틀린 지점이 가장 좋은 교재입니다.') + '</h3>' +
-        '<p>' + res.details.filter(function (d) { return d.ok; }).length + '/' + res.details.length + '개 판단이 맞았습니다. ' +
+        '<p>' + sumLine +
         (pass ? '이 감각을 다음 날짜에 그대로 써 보세요.' : '아래 해설을 읽고 “현장 공식”을 기억한 뒤 다시 도전해 보세요.') + '</p></div>' +
       '</div>' +
       '<div class="coach">' +
@@ -1089,8 +1564,8 @@
       var pct = b == null ? null : Math.round(b * 100);
       var state = b == null ? '미도전' : (b >= PASS ? '통과' : '보완 필요');
       return '<li class="' + (b >= PASS ? 'ok' : (b == null ? '' : 'no')) + '">' +
-        '<span class="rnum">' + (i + 1) + '</span>' +
-        '<div><b>' + esc(m.title) + '</b><small>' + esc(m.principle) + '</small></div>' +
+        '<span class="rnum' + (i + 1 === WS_DAY ? ' ws' : '') + '">' + (i + 1) + '</span>' +
+        '<div><b>' + esc(m.title) + '</b><small>' + (i + 1 === WS_DAY ? '🎯 실전 워크숍 · ' : '') + esc(m.principle) + '</small></div>' +
         '<span class="rstate">' + state + (pct != null ? ' · ' + pct + '점' : '') + '</span>' +
         '<button class="link tiny" data-round="' + i + '">' + (b == null ? '시작' : '재도전') + '</button></li>';
     }).join('');
