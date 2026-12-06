@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PRE-OJT · 11개 직무 온라인 OJT 체험관</title>
+<meta name="description" content="취업 전에 11개 직무를 실제 업무 화면으로 3라운드씩 연습하는 과학적 온라인 OJT. 상황학습·인지적 도제·경험학습·인지부하·KSAO/SJT·행동경제학·인간공학·의사결정론 기반.">
+<meta name="theme-color" content="#0B1F44">
+<meta property="og:title" content="PRE-OJT · 11개 직무 온라인 OJT 체험관">
+<meta property="og:description" content="수신함, 작업표준서, 민원 창구, POS를 그대로 마주하고 판단하는 33개 실전 미션.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B1F44'/%3E%3Cpath d='M18 44V20h12a8 8 0 0 1 0 16h-5v8z' fill='%23F7F3EA'/%3E%3Ccircle cx='45' cy='42' r='4' fill='%232F5BE8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-head">
+  <div class="head-in wrap">
+    <a class="logo" href="#" id="logo">
+      <span class="logo-mark">P</span>
+      <span class="logo-text">PRE<em>·</em>OJT<small>취업 전 실전 연습관</small></span>
+    </a>
+    <nav class="head-nav">
+      <button class="link" data-open-theory>이론 가이드</button>
+      <span class="head-pill">11 직무 · 33 미션</span>
+    </nav>
+  </div>
+</header>
+
+<main id="view"></main>
+
+<div class="modal" id="theory-modal" hidden>
+  <div class="modal-back" data-close-modal></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="이론 가이드">
+    <div class="modal-head">
+      <div>
+        <p class="kicker">SCIENCE BEHIND</p>
+        <h2>이 체험관을 만든 8가지 원리</h2>
+      </div>
+      <button class="modal-close" data-close-modal aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body" id="theory-body"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
