@@ -129,10 +129,207 @@
   function clearTimers() { timers.forEach(clearInterval); timers = []; }
   function scrollTop() { window.scrollTo({ top: 0, behavior: 'auto' }); }
 
+  /* ───────── articles data ───────── */
+  var ARTS = (typeof ARTICLES !== 'undefined' && ARTICLES) ? ARTICLES : [];
+  var AKINDS = (typeof ARTICLE_KINDS !== 'undefined') ? ARTICLE_KINDS : {
+    attitude: { label: '첫 주 태도', short: '태도', icon: '🌱' },
+    tips: { label: '실무 꿀팁', short: '꿀팁', icon: '⚡' },
+    mistakes: { label: '실수 방지', short: '실수', icon: '🛟' }
+  };
+  var A_BY_ID = {}, A_BY_JOB = {};
+  ARTS.forEach(function (a) {
+    A_BY_ID[a.id] = a;
+    (A_BY_JOB[a.job] = A_BY_JOB[a.job] || []).push(a);
+  });
+  function artRead(a) {
+    var n = 0;
+    (a.sections || []).forEach(function (s) {
+      n += (s.p || []).join('').length + (s.list || []).join('').length;
+    });
+    return Math.max(2, Math.round(n / 450));
+  }
+  function artKind(a) { return AKINDS[a.kind] || { label: a.kind, short: a.kind, icon: '📝' }; }
+
+  /* ───────── routing (실무 아티클 딥링크) ───────── */
+  function route() {
+    var h = (location.hash || '').replace(/^#\/?/, '');
+    var p = h.split('/').filter(Boolean);
+    if (p[0] === 'articles') {
+      var jid = p[1] && p[1] !== 'all' && jobById(p[1]) ? p[1] : null;
+      var kd = p[2] && AKINDS[p[2]] ? p[2] : null;
+      renderArticles(jid, kd);
+    } else if (p[0] === 'article' && A_BY_ID[p[1]]) {
+      renderArticle(p[1]);
+    } else if (p[0] === 'articles' || p[0] === 'article') {
+      renderArticles(null, null);
+    } else {
+      renderHome();
+    }
+  }
+  function nav(h) {
+    var base = location.pathname + location.search;
+    var url = base + (h ? '#' + h : '');
+    if (url !== base + (location.hash || '')) {
+      try { history.pushState(null, '', url); } catch (e) { location.hash = h || ''; }
+    }
+    route();
+  }
+  function cleanHash() {
+    if (location.hash) {
+      try { history.replaceState(null, '', location.pathname + location.search); }
+      catch (e) { /* 주소 정리 실패는 화면에 영향 없음 */ }
+    }
+  }
+  function setTitle(t) { document.title = t; }
+  var SITE_TITLE = 'PRE-OJT · 11개 직무 온라인 OJT 체험관';
+
+  /* ───────── article hub ───────── */
+  var ART_KIND_DESC = {
+    attitude: '첫 주에 신뢰를 만드는 질문·메모·보고 습관',
+    tips: '작업 속도와 정확도를 올리는 실무 노하우',
+    mistakes: '초보가 가장 자주 겪는 실수와 미리 막는 법'
+  };
+
+  function renderArticles(jobId, kind) {
+    clearTimers();
+    cur = null;
+    jobId = jobId || null;
+    kind = kind || null;
+    track('article_hub_view', { job_id: jobId || 'all', kind: kind || 'all' });
+    setTitle('실무 아티클 33편 · PRE-OJT');
+
+    var list = ARTS.filter(function (a) {
+      return (!jobId || a.job === jobId) && (!kind || a.kind === kind);
+    });
+
+    var jobChips = '<button class="fchip" data-ajob="" aria-pressed="' + (!jobId) + '">전체 <small>' + ARTS.length + '</small></button>' +
+      JOBS.map(function (job) {
+        var n = (A_BY_JOB[job.id] || []).length;
+        return '<button class="fchip" data-ajob="' + job.id + '" aria-pressed="' + (jobId === job.id) + '"><span>' + job.icon + '</span>' + esc(job.name) + ' <small>' + n + '</small></button>';
+      }).join('');
+
+    var kindChips = '<button class="fchip" data-akind="" aria-pressed="' + (!kind) + '">전체 <small>' + ARTS.length + '</small></button>' +
+      Object.keys(AKINDS).map(function (k) {
+        var n = ARTS.filter(function (a) { return a.kind === k; }).length;
+        return '<button class="fchip" data-akind="' + k + '" aria-pressed="' + (kind === k) + '"><span>' + AKINDS[k].icon + '</span>' + esc(AKINDS[k].label) + ' <small>' + n + '</small></button>';
+      }).join('');
+
+    var cards = list.length ? list.map(function (a) {
+      var job = jobById(a.job), k = artKind(a);
+      return '<a class="art-card" href="#article/' + a.id + '" data-art="' + a.id + '" style="--jc:' + (job ? job.color : '#2F5BE8') + '">' +
+        '<div class="art-top"><span class="art-job">' + (job ? job.icon + ' ' + esc(job.name) : '') + '</span>' +
+        '<span class="art-kind k-' + a.kind + '">' + k.icon + ' ' + esc(k.label) + '</span></div>' +
+        '<h3>' + esc(a.title) + '</h3>' +
+        '<p>' + esc(a.summary) + '</p>' +
+        '<div class="art-meta"><span>읽기 ' + artRead(a) + '분</span><span class="dot">·</span><span>' + esc((a.tags || []).join(' · ')) + '</span></div>' +
+        '</a>';
+    }).join('') : '<p class="art-empty">이 조건에 맞는 아티클이 없습니다. 필터를 바꿔 보세요.</p>';
+
+    main.innerHTML =
+      '<section class="arts wrap">' +
+        '<header class="arts-head">' +
+          '<p class="kicker">WORK NOTES · 실무 아티클</p>' +
+          '<h1>출근 전에 읽는 <em>' + ARTS.length + '편</em></h1>' +
+          '<p class="arts-lead">11개 직무마다 <b>첫 주 태도</b>, <b>실무 꿀팁</b>, <b>초보 실수 방지</b> 세 편씩. 미션을 하기 전에 읽어도 좋고, 미션을 끝낸 뒤 리포트에서 이어 읽어도 좋습니다. 현장에서 바로 쓸 수 있는 문구와 체크포인트로 정리했습니다.</p>' +
+          '<div class="arts-stats"><div><strong>' + JOBS.length + '</strong><span>직무</span></div>' +
+            '<div><strong>' + ARTS.length + '</strong><span>아티클</span></div>' +
+            '<div><strong>3</strong><span>종류</span></div>' +
+            '<div><strong>2~4분</strong><span>한 편</span></div></div>' +
+        '</header>' +
+        '<div class="art-filters">' +
+          '<p class="filter-label">직무로 고르기</p><div class="chip-row">' + jobChips + '</div>' +
+          '<p class="filter-label">종류로 고르기</p><div class="chip-row">' + kindChips + '</div>' +
+        '</div>' +
+        '<p class="art-count">' + list.length + '편' + (jobId ? ' · ' + esc(jobById(jobId).name) : '') + (kind ? ' · ' + esc(AKINDS[kind].label) : '') + '</p>' +
+        '<div class="art-grid">' + cards + '</div>' +
+        '<div class="arts-foot"><button class="btn ghost" id="arts-home">← 직무 체험관으로</button></div>' +
+      '</section>';
+
+    Array.prototype.forEach.call(main.querySelectorAll('[data-ajob]'), function (b) {
+      b.addEventListener('click', function () {
+        var j = b.dataset.ajob || null;
+        nav('articles' + '/' + (j || 'all') + (kind ? '/' + kind : ''));
+      });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-akind]'), function (b) {
+      b.addEventListener('click', function () {
+        var k = b.dataset.akind || null;
+        nav('articles' + '/' + (jobId || 'all') + (k ? '/' + k : ''));
+      });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-art]'), function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        nav('article/' + a.dataset.art);
+      });
+    });
+    document.getElementById('arts-home').addEventListener('click', function () { nav(''); });
+    scrollTop();
+  }
+
+  /* ───────── article reader ───────── */
+  function renderArticle(id) {
+    clearTimers();
+    cur = null;
+    var a = A_BY_ID[id];
+    if (!a) return renderArticles(null, null);
+    var job = jobById(a.job), k = artKind(a);
+    track('article_view', { job_id: a.job, article_id: a.id });
+    setTitle(a.title + ' · PRE-OJT 실무 아티클');
+
+    var body = (a.sections || []).map(function (s) {
+      return '<h2>' + esc(s.h) + '</h2>' +
+        (s.p || []).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') +
+        (s.list && s.list.length ? '<ul>' + s.list.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '');
+    }).join('');
+
+    var others = (A_BY_JOB[a.job] || []).filter(function (x) { return x.id !== a.id; });
+    var otherHtml = others.map(function (o) {
+      var ok = artKind(o);
+      return '<a class="art-link" href="#article/' + o.id + '" data-art="' + o.id + '"><span class="art-kind k-' + o.kind + '">' + ok.icon + ' ' + esc(ok.label) + '</span>' +
+        '<b>' + esc(o.title) + '</b><small>읽기 ' + artRead(o) + '분</small></a>';
+    }).join('');
+
+    main.innerHTML =
+      '<section class="art-read wrap">' +
+        '<button class="link back" id="art-back" style="--jc:' + (job ? job.color : '#2F5BE8') + '">← ' + (job ? esc(job.name) : '실무') + ' 아티클</button>' +
+        '<article class="art-hero">' +
+          '<div class="art-top"><span class="art-job">' + (job ? job.icon + ' ' + esc(job.name) + ' · ' + esc(job.tagline) : '') + '</span>' +
+          '<span class="art-kind k-' + a.kind + '">' + k.icon + ' ' + esc(k.label) + '</span></div>' +
+          '<h1>' + esc(a.title) + '</h1>' +
+          '<p class="art-summary">' + esc(a.summary) + '</p>' +
+          '<div class="art-metarow"><span class="art-time">읽기 ' + artRead(a) + '분</span>' +
+            (a.tags || []).map(function (t) { return '<span class="art-tag">#' + esc(t) + '</span>'; }).join('') + '</div>' +
+        '</article>' +
+        '<div class="art-body">' + body +
+          '<aside class="art-memo"><span>현장 메모 · 한 줄</span><p>' + esc(a.memo) + '</p></aside>' +
+        '</div>' +
+        (job ? '<div class="art-cta"><div><b>' + job.icon + ' ' + esc(job.name) + ' 5일차 미션</b><p>읽은 내용을 실제 업무 화면에서 직접 판단해 보세요.</p></div>' +
+          '<button class="btn primary" id="art-play">미션 해 보기 →</button></div>' : '') +
+        (otherHtml ? '<section class="art-more"><h2>' + esc(job ? job.name : '이 직무') + '의 다른 아티클</h2>' + otherHtml + '</section>' : '') +
+        '<div class="arts-foot"><button class="btn ghost" id="art-all">실무 아티클 33편 전체 보기</button></div>' +
+        '<p class="disclaimer">이 아티클은 일반적인 실무 경험을 정리한 학습 자료입니다. 회사·기관마다 규정과 절차가 다르므로, 입사 후에는 반드시 사내 규정과 작업표준을 확인하세요.</p>' +
+      '</section>';
+
+    document.getElementById('art-back').addEventListener('click', function () { nav('articles/' + a.job); });
+    document.getElementById('art-all').addEventListener('click', function () { nav('articles'); });
+    var playBtn = document.getElementById('art-play');
+    if (playBtn) playBtn.addEventListener('click', function () { nav(''); openJob(a.job); });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-art]'), function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        nav('article/' + el.dataset.art);
+      });
+    });
+    scrollTop();
+  }
+
   /* ───────── home ───────── */
   function renderHome() {
     clearTimers();
     cur = null;
+    cleanHash();
+    setTitle(SITE_TITLE);
     var o = overall();
     var badges = THEORIES.map(function (t, i) {
       return '<button class="pr-badge" data-th="' + t.id + '"><span>' + (i + 1) + '</span>' + esc(t.name) + '</button>';
@@ -156,6 +353,8 @@
           '<span><b>A</b>' + esc(job.ksao.a) + '</span>' +
           '<span><b>O</b>' + esc(job.ksao.o) + '</span>' +
         '</div>' +
+        '<div class="job-art"><button class="art-mini" data-arts="' + job.id + '" title="' + esc(job.name) + ' 실무 아티클">' +
+          '<span>📝 실무 아티클 ' + (A_BY_JOB[job.id] || []).length + '편</span><i>읽기 →</i></button></div>' +
         '<div class="job-foot"><div class="pips">' + dots + '<span class="pip-label">' + done + '/' + job.rounds.length + ' 완료</span></div>' +
         '<span class="job-btn">' + btn + ' →</span></div>' +
         '</article>';
@@ -182,6 +381,18 @@
         '<div class="sec-head"><h2>어떤 과학으로 설계했나</h2><p>배우는 방식 4 + 일하는 과학 4. 각 직무의 코칭과 리포트에 그대로 연결됩니다.</p></div>' +
         '<div class="pr-grid">' + badges + '</div>' +
       '</section>' +
+      '<section class="arts-teaser wrap">' +
+        '<div class="sec-head"><h2>일하는 법도 미리 읽어 두세요</h2><p>11개 직무 × 3편. 첫 주 태도, 실무 꿀팁, 초보 실수 방지.</p></div>' +
+        '<div class="teaser-grid">' +
+          Object.keys(AKINDS).map(function (k) {
+            var n = ARTS.filter(function (a) { return a.kind === k; }).length;
+            return '<button class="teaser-card" data-teaser="' + k + '"><span class="tc-icon">' + AKINDS[k].icon + '</span>' +
+              '<div><b>' + esc(AKINDS[k].label) + ' <small>' + n + '편</small></b><p>' + esc(ART_KIND_DESC[k] || '') + '</p></div><i>→</i></button>';
+          }).join('') +
+          '<button class="teaser-card all" data-teaser=""><span class="tc-icon">📚</span>' +
+            '<div><b>실무 아티클 전체 <small>' + ARTS.length + '편</small></b><p>직무별로 골라 읽고, 미션과 이어서 보기</p></div><i>→</i></button>' +
+        '</div>' +
+      '</section>' +
       '<section class="jobs wrap" id="jobs">' +
         '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 5일차 과정. 점수는 이 기기에 저장되고, 틀린 날짜는 다시 도전할 수 있습니다.</p></div>' +
         '<div class="job-grid">' + cards + '</div>' +
@@ -192,6 +403,15 @@
     });
     Array.prototype.forEach.call(main.querySelectorAll('.job-card'), function (card) {
       card.addEventListener('click', function () { openJob(card.dataset.job); });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('.art-mini'), function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); nav('articles/' + b.dataset.arts); });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-teaser]'), function (b) {
+      b.addEventListener('click', function () {
+        var k = b.dataset.teaser;
+        nav('articles' + (k ? '/all/' + k : ''));
+      });
     });
     Array.prototype.forEach.call(main.querySelectorAll('[data-th]'), function (b) {
       b.addEventListener('click', function () { openTheory(b.dataset.th); });
@@ -218,6 +438,7 @@
 
   function renderPlay(jobId, ri) {
     clearTimers();
+    cleanHash();
     var job = jobById(jobId);
     var mission = job.rounds[ri];
     var j = js(jobId);
@@ -828,6 +1049,7 @@
   /* ───────── report ───────── */
   function renderReport(jobId) {
     clearTimers();
+    cleanHash();
     cur = null;
     var job = jobById(jobId);
     if (job) track('report_view', { job_id: job.id, job_name: job.name });
@@ -873,6 +1095,13 @@
         '<button class="link tiny" data-round="' + i + '">' + (b == null ? '시작' : '재도전') + '</button></li>';
     }).join('');
 
+    var artLinksHtml = (A_BY_JOB[job.id] || []).map(function (a) {
+      var k = artKind(a);
+      return '<li><a class="art-link" href="#article/' + a.id + '" data-art="' + a.id + '" style="--jc:' + job.color + '">' +
+        '<span class="art-kind k-' + a.kind + '">' + k.icon + ' ' + esc(k.label) + '</span>' +
+        '<b>' + esc(a.title) + '</b><small>읽기 ' + artRead(a) + '분</small></a></li>';
+    }).join('');
+
     var checkHtml = job.checklist.map(function (c, i) {
       var on = j.checks.indexOf(i) > -1;
       return '<li><label class="chk"><input type="checkbox" data-chk="' + i + '"' + (on ? ' checked' : '') + '><span>' + esc(c) + '</span></label></li>';
@@ -899,6 +1128,9 @@
           '<p class="panel-note">출근 첫날 이 네 가지를 확인하면, 모르는 채로 일하는 시간이 크게 줄어듭니다.</p>' +
           '<ul>' + checkHtml + '</ul>' +
           '<p class="save-note">체크 상태는 이 기기에 저장됩니다.</p></div>' +
+        '<div class="panel art-panel"><h2>이 직무 실무 아티클 ' + (A_BY_JOB[job.id] || []).length + '편</h2>' +
+          '<p class="panel-note">미션에서 마주친 판단을 글로 한 번 더 정리해 보세요. 읽고 나면 다음 날짜를 다시 도전할 때 동기가 더 분명해집니다.</p>' +
+          '<ul class="art-links">' + artLinksHtml + '</ul></div>' +
         '<div class="actions end"><button class="btn primary" id="home">직무 목록으로</button>' +
         '<button class="btn ghost" id="again">1일차부터 복습</button></div>' +
         '<p class="disclaimer">이 리포트는 학습 참고용입니다. 실제 채용·인사 평가를 대체하지 않습니다.</p>' +
@@ -909,6 +1141,9 @@
     document.getElementById('again').addEventListener('click', function () { renderPlay(jobId, 0); });
     Array.prototype.forEach.call(main.querySelectorAll('[data-round]'), function (b) {
       b.addEventListener('click', function () { renderPlay(jobId, Number(b.dataset.round)); });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('.report [data-art]'), function (el) {
+      el.addEventListener('click', function (e) { e.preventDefault(); nav('article/' + el.dataset.art); });
     });
     Array.prototype.forEach.call(main.querySelectorAll('[data-chk]'), function (c) {
       c.addEventListener('change', function () {
@@ -974,7 +1209,11 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !modal.hidden) closeTheory();
     });
-    renderHome();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-open-articles]'), function (b) {
+      b.addEventListener('click', function () { nav('articles'); });
+    });
+    window.addEventListener('popstate', route);
+    route();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
