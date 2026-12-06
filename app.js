@@ -2,8 +2,48 @@
 (function () {
   'use strict';
 
-  var KEY = 'pre-ojt-v1';
+  var KEY = 'pre-ojt-v2';
+  var OLD_KEY = 'pre-ojt-v1';
+  var RN = 5;                                  /* 5일차 OJT */
+  var DAY_LABEL = ['기초·우선순위', '핵심 실무 처리', '문서·데이터·규정', '협업·고객·소통', '돌발·위기 대응'];
   var PASS = 0.7;
+
+  /* ───────── 접속 시점 날짜 ───────── */
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  var NOW = new Date();
+  function dateAt(off) { return new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + off); }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtMD(d) { return (d.getMonth() + 1) + '/' + d.getDate(); }
+  function fmtYMD(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function fillDates(s) {
+    return s.replace(/\{(M|D|WD|Y|MD|YMD)([+-]\d+)?\}/g, function (m, tok, off) {
+      var d = dateAt(off ? parseInt(off, 10) : 0);
+      if (tok === 'M') return String(d.getMonth() + 1);
+      if (tok === 'D') return String(d.getDate());
+      if (tok === 'WD') return WD[d.getDay()];
+      if (tok === 'Y') return String(d.getFullYear());
+      if (tok === 'MD') return fmtMD(d);
+      if (tok === 'YMD') return fmtYMD(d);
+      return m;
+    });
+  }
+  function deepDates(v) {
+    if (typeof v === 'string') return fillDates(v);
+    if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) v[i] = deepDates(v[i]); return v; }
+    if (v && typeof v === 'object') { for (var k in v) v[k] = deepDates(v[k]); return v; }
+    return v;
+  }
+  function todayLabel() { return (NOW.getMonth() + 1) + '월 ' + NOW.getDate() + '일 (' + WD[NOW.getDay()] + ')'; }
+
+  /* 4~5일차 확장 미션 병합 + 날짜 토큰 치환 */
+  JOBS.forEach(function (job) {
+    if (typeof EXTRA_ROUNDS !== 'undefined' && EXTRA_ROUNDS[job.id]) {
+      job.rounds = job.rounds.concat(EXTRA_ROUNDS[job.id]);
+    }
+    job.rounds.forEach(function (m) { deepDates(m); });
+  });
+  var TOTAL = JOBS.reduce(function (a, j) { return a + j.rounds.length; }, 0);
+
   var S = load();
   var cur = null;
   var timers = [];
@@ -14,25 +54,31 @@
 
   /* ───────── state ───────── */
   function load() {
+    var o = null;
     try {
-      var raw = localStorage.getItem(KEY);
-      if (raw) {
-        var o = JSON.parse(raw);
-        if (o && o.jobs) return o;
-      }
-    } catch (e) {}
-    return { v: 1, jobs: {} };
+      var raw = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY);
+      if (raw) o = JSON.parse(raw);
+    } catch (e) { o = null; }
+    if (!o || !o.jobs) o = { v: 2, jobs: {} };
+    o.v = 2;
+    Object.keys(o.jobs).forEach(function (k) { pad(o.jobs[k]); });
+    return o;
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   }
-  function js(jobId) {
-    if (!S.jobs[jobId]) S.jobs[jobId] = { best: [null, null, null], attempts: [0, 0, 0], checks: [] };
-    var j = S.jobs[jobId];
-    if (!j.best) j.best = [null, null, null];
-    if (!j.attempts) j.attempts = [0, 0, 0];
-    if (!j.checks) j.checks = [];
+  function pad(j) {
+    if (!j) return j;
+    if (!Array.isArray(j.best)) j.best = [];
+    if (!Array.isArray(j.attempts)) j.attempts = [];
+    if (!Array.isArray(j.checks)) j.checks = [];
+    while (j.best.length < RN) j.best.push(null);
+    while (j.attempts.length < RN) j.attempts.push(0);
     return j;
+  }
+  function js(jobId) {
+    if (!S.jobs[jobId]) S.jobs[jobId] = { best: [], attempts: [], checks: [] };
+    return pad(S.jobs[jobId]);
   }
   function jobById(id) {
     for (var i = 0; i < JOBS.length; i++) if (JOBS[i].id === id) return JOBS[i];
@@ -40,23 +86,23 @@
   }
   function doneCount(job) {
     var j = js(job.id), n = 0;
-    for (var i = 0; i < 3; i++) if (j.best[i] != null && j.best[i] >= PASS) n++;
+    for (var i = 0; i < job.rounds.length; i++) if (j.best[i] != null && j.best[i] >= PASS) n++;
     return n;
   }
   function jobScore(job) {
     var j = js(job.id), sum = 0, n = 0;
-    for (var i = 0; i < 3; i++) if (j.best[i] != null) { sum += j.best[i]; n++; }
+    for (var i = 0; i < job.rounds.length; i++) if (j.best[i] != null) { sum += j.best[i]; n++; }
     return n ? Math.round(sum / n * 100) : null;
   }
   function overall() {
     var r = 0, score = 0, scoreN = 0, jobsDone = 0;
     JOBS.forEach(function (job) {
       var j = js(job.id);
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < job.rounds.length; i++) {
         if (j.best[i] != null && j.best[i] >= PASS) r++;
         if (j.best[i] != null) { score += j.best[i]; scoreN++; }
       }
-      if (doneCount(job) === 3) jobsDone++;
+      if (doneCount(job) === job.rounds.length) jobsDone++;
     });
     return { rounds: r, jobs: jobsDone, score: scoreN ? Math.round(score / scoreN * 100) : null };
   }
@@ -87,11 +133,11 @@
 
     var cards = JOBS.map(function (job) {
       var j = js(job.id), done = doneCount(job), sc = jobScore(job);
-      var dots = j.best.map(function (b, i) {
+      var dots = j.best.slice(0, job.rounds.length).map(function (b, i) {
         var cls = b == null ? '' : (b >= PASS ? 'ok' : 'no');
-        return '<span class="pip ' + cls + '" title="라운드 ' + (i + 1) + '"></span>';
+        return '<span class="pip ' + cls + '" title="' + (i + 1) + '일차"></span>';
       }).join('');
-      var btn = done === 3 ? '리포트·복습' : (done > 0 || j.best.some(function (b) { return b != null; }) ? '이어서 하기' : '시작하기');
+      var btn = done === job.rounds.length ? '리포트·복습' : (done > 0 || j.best.some(function (b) { return b != null; }) ? '이어서 하기' : '시작하기');
       return '<article class="job-card" data-job="' + job.id + '" style="--jc:' + job.color + '">' +
         '<div class="job-head"><span class="job-icon">' + job.icon + '</span>' +
         '<div class="job-name"><h3>' + esc(job.name) + '</h3><p>' + esc(job.tagline) + '</p></div>' +
@@ -103,7 +149,7 @@
           '<span><b>A</b>' + esc(job.ksao.a) + '</span>' +
           '<span><b>O</b>' + esc(job.ksao.o) + '</span>' +
         '</div>' +
-        '<div class="job-foot"><div class="pips">' + dots + '<span class="pip-label">' + done + '/3 라운드</span></div>' +
+        '<div class="job-foot"><div class="pips">' + dots + '<span class="pip-label">' + done + '/' + job.rounds.length + ' 완료</span></div>' +
         '<span class="job-btn">' + btn + ' →</span></div>' +
         '</article>';
     }).join('');
@@ -113,14 +159,15 @@
         '<div class="wrap">' +
           '<p class="kicker">PRE-OJT · 취업 전 실전 연습관</p>' +
           '<h1>출근하기 전에,<br>11개 직무를 <em>실제 화면</em>으로 미리 일해 봅니다.</h1>' +
-          '<p class="hero-lead">상식 퀴즈가 아닙니다. 수신함, 작업표준서, 민원 창구, POS, 견적서를 그대로 마주하고 판단합니다. 8가지 과학 원리로 설계한 3라운드 OJT를 마치면, 첫 출근의 낯섦이 줄어듭니다.</p>' +
+          '<p class="hero-lead">상식 퀴즈가 아닙니다. 수신함, 작업표준서, 민원 창구, POS, 견적서를 그대로 마주하고 판단합니다. 8가지 과학 원리로 설계한 5일차 프로그램을 마치면, 첫 출근의 낯섦이 줄어듭니다.</p>' +
+          '<p class="hero-note">입사 후 실제 <b>OJT(직장 내 교육)</b>에 들어가기 전, 미리 겪어 보는 온라인 직무 시뮬레이션입니다. 학술·실무 분류로는 <b>Off‑JT</b>(직장 밖 훈련)와 <b>RJP</b>(현실적 직무 안내)에 해당합니다.</p>' +
           '<div class="hero-cta"><button class="btn primary" id="cta-start">직무 고르기</button>' +
           '<button class="btn ghost" data-open-theory>이론 가이드 보기</button></div>' +
           '<div class="hero-stats">' +
             '<div><strong>11</strong><span>직무</span></div>' +
-            '<div><strong>33</strong><span>실전 미션</span></div>' +
+            '<div><strong>' + TOTAL + '</strong><span>실전 미션</span></div>' +
             '<div><strong>8</strong><span>과학 원리</span></div>' +
-            '<div><strong>' + o.rounds + '/33</strong><span>내 완료</span></div>' +
+            '<div><strong>' + o.rounds + '/' + TOTAL + '</strong><span>내 완료</span></div>' +
           '</div>' +
         '</div>' +
       '</section>' +
@@ -129,11 +176,11 @@
         '<div class="pr-grid">' + badges + '</div>' +
       '</section>' +
       '<section class="jobs wrap" id="jobs">' +
-        '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 3라운드. 점수는 이 기기에 저장되고, 틀린 라운드는 다시 도전할 수 있습니다.</p></div>' +
+        '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 5일차 과정. 점수는 이 기기에 저장되고, 틀린 날짜는 다시 도전할 수 있습니다.</p></div>' +
         '<div class="job-grid">' + cards + '</div>' +
       '</section>' +
       '<footer class="foot wrap">' +
-        '<p><b>PRE-OJT</b> — 교육용 시뮬레이션입니다. 실제 기관·회사의 규정과 기준은 다를 수 있으므로, 입사 후 반드시 사내 규정과 작업표준을 확인하세요.</p>' +
+        '<p><b>PRE-OJT</b> — 입사 후 실제 OJT(직장 내 교육)에 들어가기 전, 업무 환경을 미리 겪어 보는 온라인 직무 시뮬레이션입니다. 학술·실무 분류로는 Off‑JT(직장 밖 훈련) · RJP(현실적 직무 안내, Realistic Job Preview)에 해당합니다. 교육용 시뮬레이션이므로 실제 기관·회사의 규정과 기준은 다를 수 있고, 입사 후에는 반드시 사내 규정과 작업표준을 확인하세요.</p>' +
         '<div class="foot-row"><span>상황학습 · 인지적 도제 · 경험학습 · 인지부하 · KSAO/SJT · 행동경제학 · 인간공학 · 의사결정론</span>' +
         '<span class="foot-links"><button class="link" data-open-theory>이론 가이드</button><button class="link danger" id="reset-all">내 기록 초기화</button></span></div>' +
       '</footer>';
@@ -152,7 +199,7 @@
     });
     document.getElementById('reset-all').addEventListener('click', function () {
       if (confirm('이 기기에 저장된 모든 직무 기록을 지울까요? 되돌릴 수 없습니다.')) {
-        S = { v: 1, jobs: {} };
+        S = { v: 2, jobs: {} };
         save();
         renderHome();
       }
@@ -163,13 +210,13 @@
   function openJob(jobId) {
     var job = jobById(jobId);
     if (!job) return renderHome();
-    if (doneCount(job) === 3) return renderReport(jobId);
+    if (doneCount(job) === job.rounds.length) return renderReport(jobId);
     var j = js(jobId), next = 0;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < job.rounds.length; i++) {
       if (j.best[i] == null || j.best[i] < PASS) { next = i; break; }
-      next = 3;
+      next = job.rounds.length;
     }
-    if (next >= 3) next = 0;
+    if (next >= job.rounds.length) next = 0;
     renderPlay(jobId, next);
   }
 
@@ -180,9 +227,10 @@
     var j = js(jobId);
     cur = { job: job, ri: ri, mission: mission, answer: {}, submitted: false, cleanup: null };
 
+    var N = job.rounds.length;
     var pips = job.rounds.map(function (m, i) {
       var cls = i === ri ? 'now' : (j.best[i] != null && j.best[i] >= PASS ? 'ok' : '');
-      return '<span class="rpip ' + cls + '"><i>' + (i + 1) + '</i>' + esc(m.kind) + '</span>';
+      return '<span class="rpip ' + cls + '" title="' + esc(m.kind) + '"><i>' + (i + 1) + '</i>' + (i + 1) + '일차</span>';
     }).join('');
 
     var setupHtml = esc(mission.setup).split('\n').map(function (line) {
@@ -201,15 +249,17 @@
 
     var modelHtml = '';
     if (ri === 0) {
-      modelHtml = '<details class="model" open><summary>👤 선배의 예시 (모델링)</summary><p>' + esc(mission.model.replace(/^선배 예시: /, '')) + '</p></details>';
+      modelHtml = '<details class="model" open><summary>👤 선배의 예시 (모델링)</summary><p>' + esc((mission.model || '').replace(/^선배 예시: /, '')) + '</p></details>';
     } else if (ri === 1) {
-      modelHtml = '<details class="model"><summary>👤 선배의 예시 다시 보기</summary><p>' + esc(mission.model.replace(/^선배 예시: /, '')) + '</p></details>';
+      modelHtml = '<details class="model"><summary>👤 선배의 예시 다시 보기</summary><p>' + esc((mission.model || '').replace(/^선배 예시: /, '')) + '</p></details>';
+    } else if (ri === 2) {
+      modelHtml = '<p class="fade-note">3일차 — 선배 예시 없이, 힌트만 보며 판단합니다. (스캐폴딩)</p>';
     } else {
       modelHtml = '<p class="fade-note">실전 모드 — 예시와 힌트 없이 판단합니다. (페이딩)</p>';
     }
 
     var hintHtml = '';
-    if (ri < 2 && mission.hints && mission.hints.length) {
+    if (ri < 3 && mission.hints && mission.hints.length) {
       hintHtml = '<div class="hints"><button class="link" id="hint-btn">💡 힌트 보기 (스캐폴딩)</button><ul id="hint-list"></ul></div>';
     }
 
@@ -218,15 +268,17 @@
         '<div class="play-top">' +
           '<button class="link back" id="back">← 직무 목록</button>' +
           '<div class="play-id"><span class="job-chip" style="--jc:' + job.color + '">' + job.icon + ' ' + esc(job.name) + '</span>' +
-          '<span class="round-count">라운드 ' + (ri + 1) + ' / 3</span></div>' +
+          '<span class="round-count">' + (ri + 1) + '일차 / ' + N + '</span></div>' +
         '</div>' +
-        '<div class="round-bar"><div class="round-progress"><i style="width:' + ((ri) / 3 * 100) + '%"></i></div>' +
+        '<div class="round-bar"><div class="round-progress"><i style="width:' + ((ri) / N * 100) + '%"></i></div>' +
         '<div class="rpips">' + pips + '</div></div>' +
         '<header class="mission-head">' +
           '<div class="mission-tags"><span class="tag kind">' + esc(mission.kind) + '</span><span class="tag pr">' + esc(mission.principle) + '</span></div>' +
           '<h1>' + esc(mission.title) + '</h1>' +
           '<p class="fit">' + esc(mission.fit) + '</p>' +
         '</header>' +
+        '<div class="sim-bar"><span class="sim-day">' + (ri + 1) + '일차 <em>· ' + DAY_LABEL[ri] + '</em></span>' +
+        '<span class="sim-date">시뮬레이션 기준일 <b>오늘 ' + todayLabel() + '</b></span></div>' +
         '<div class="scene">' +
           '<div class="scene-bar"><span class="sdot"></span><span class="sdot"></span><span class="sdot"></span>' +
           '<span class="scene-where">' + esc(mission.where) + '</span></div>' +
@@ -242,7 +294,7 @@
 
     document.getElementById('back').addEventListener('click', renderHome);
     scrollTop();
-    if (ri < 2 && mission.hints) {
+    if (ri < 3 && mission.hints) {
       var hi = 0;
       document.getElementById('hint-btn').addEventListener('click', function () {
         var list = document.getElementById('hint-list');
@@ -432,6 +484,55 @@
       });
     }
 
+    if (t === 'dialog') {
+      var steps = p.steps, si = 0, log = [];
+      answer.dialog = {};
+      stage.innerHTML = '<div class="dialog"><div class="dlg-log" id="dlg-log"></div>' +
+        '<div class="dlg-now"><span class="dlg-spk" id="dlg-spk"></span><p class="dlg-line" id="dlg-line"></p></div>' +
+        '<div class="dlg-choices" id="dlg-choices"></div></div>';
+
+      function paintLog() {
+        stage.querySelector('#dlg-log').innerHTML = log.map(function (m) {
+          return '<div class="dlg-bubble ' + (m.me ? 'me' : 'them') + '"><small>' + esc(m.spk) + '</small>' + esc(m.line) + '</div>';
+        }).join('');
+      }
+      function showStep() {
+        if (si >= steps.length) {
+          stage.querySelector('#dlg-spk').textContent = '응대 완료';
+          stage.querySelector('#dlg-line').textContent = '세 번의 응대를 마쳤습니다. 판정 받기를 눌러 코칭을 확인하세요.';
+          stage.querySelector('#dlg-choices').innerHTML = '';
+          ready();
+          return;
+        }
+        var st = steps[si];
+        stage.querySelector('#dlg-spk').textContent = st.spk || '상대방';
+        stage.querySelector('#dlg-line').textContent = st.line;
+        var chWrap = stage.querySelector('#dlg-choices');
+        chWrap.innerHTML = st.choices.map(function (c) {
+          return '<button class="dlg-choice" data-ch="' + c.id + '">' + esc(c.label) + '</button>';
+        }).join('');
+        Array.prototype.forEach.call(chWrap.querySelectorAll('.dlg-choice'), function (b) {
+          b.addEventListener('click', function () {
+            if (cur.locked) return;
+            var c = st.choices.filter(function (x) { return x.id === b.dataset.ch; })[0];
+            answer.dialog[st.id] = c.id;
+            b.classList.add('on');
+            log.push({ spk: st.spk || '상대방', line: st.line });
+            log.push({ spk: '나', line: c.label, me: true });
+            if (c.after) log.push({ spk: st.spk || '상대방', line: c.after });
+            si++;
+            paintLog();
+            showStep();
+            document.getElementById('action-note').textContent = (si < steps.length)
+              ? '응대 ' + si + '/' + steps.length + ' — 다음 대화를 고르세요.'
+              : '응대를 마쳤습니다. 판정을 눌러 코칭을 확인하세요.';
+          });
+        });
+      }
+      paintLog();
+      showStep();
+    }
+
     if (t === 'hotspot') {
       var spanIdx = 0, issues = [];
       var html = '';
@@ -597,6 +698,20 @@
       score = oks3 / p.left.length;
     }
 
+    if (t === 'dialog') {
+      var okd = 0;
+      p.steps.forEach(function (st) {
+        var cid = answer.dialog ? answer.dialog[st.id] : null;
+        var chosen = st.choices.filter(function (c) { return c.id === cid; })[0];
+        var rightD = st.choices.filter(function (c) { return c.correct; })[0];
+        var goodD = !!(chosen && chosen.correct);
+        if (goodD) okd++;
+        details.push({ ok: goodD, label: (st.short || '응대') + ' — ' + (chosen ? chosen.label : '선택 없음'),
+          note: (goodD ? '' : '정답: ' + rightD.label + ' — ') + (chosen ? (chosen.why || '') : '') });
+      });
+      score = okd / p.steps.length;
+    }
+
     if (t === 'hotspot') {
       var found = 0, wrongMarks = 0;
       var issues = cur.issueSet || [];
@@ -660,7 +775,7 @@
     if (j.best[ri] == null || res.score > j.best[ri]) j.best[ri] = res.score;
     save();
 
-    Array.prototype.forEach.call(document.querySelectorAll('.bucket-btn,.option,select,.hz,.chip-btn,#calc-input,[data-judge]'), function (n) {
+    Array.prototype.forEach.call(document.querySelectorAll('.bucket-btn,.option,select,.hz,.chip-btn,#calc-input,[data-judge],.dlg-choice'), function (n) {
       n.disabled = true;
       n.classList.add('locked');
     });
@@ -671,7 +786,7 @@
       return '<li class="' + (d.ok ? 'good' : 'bad') + '"><span class="mark">' + (d.ok ? '✓' : '✗') + '</span><div><b>' + esc(d.label) + '</b><p>' + esc(d.note) + '</p></div></li>';
     }).join('');
 
-    var nextLabel = ri < 2 ? '다음 라운드 →' : '직무 적응력 리포트 →';
+    var nextLabel = ri < job.rounds.length - 1 ? '다음 날짜 →' : '직무 적응력 리포트 →';
     var coach = m.coach;
     var feedback = document.getElementById('feedback');
     feedback.innerHTML =
@@ -679,10 +794,10 @@
         '<div class="score-ring"><svg viewBox="0 0 42 42"><circle class="ring-bg" cx="21" cy="21" r="18"></circle>' +
         '<circle class="ring-fg" cx="21" cy="21" r="18" style="stroke-dasharray:' + (pct * 1.131) + ' 113.1"></circle></svg>' +
         '<b>' + pct + '</b><small>점</small></div>' +
-        '<div class="result-text"><p class="res-kicker">' + (pass ? '라운드 통과' : '조금 더 다듬으면 됩니다') + '</p>' +
+        '<div class="result-text"><p class="res-kicker">' + (pass ? '통과' : '조금 더 다듬으면 됩니다') + '</p>' +
         '<h3>' + (pass ? '핵심 판단을 잡았습니다.' : '틀린 지점이 가장 좋은 교재입니다.') + '</h3>' +
         '<p>' + res.details.filter(function (d) { return d.ok; }).length + '/' + res.details.length + '개 판단이 맞았습니다. ' +
-        (pass ? '이 감각을 다음 라운드에 그대로 써 보세요.' : '아래 해설을 읽고 “현장 공식”을 기억한 뒤 다시 도전해 보세요.') + '</p></div>' +
+        (pass ? '이 감각을 다음 날짜에 그대로 써 보세요.' : '아래 해설을 읽고 “현장 공식”을 기억한 뒤 다시 도전해 보세요.') + '</p></div>' +
       '</div>' +
       '<div class="coach">' +
         '<div class="coach-head"><span>👤</span><div><b>선배의 1분 코칭</b><small>왜 이 판단이 실무에서 중요한가</small></div></div>' +
@@ -697,13 +812,13 @@
         (pass ? '' : '<button class="btn primary" id="retry">다시 도전</button>') +
         '<button class="btn ' + (pass ? 'primary' : 'ghost') + '" id="next">' + nextLabel + '</button>' +
       '</div>' +
-      (pass ? '' : '<p class="action-note">다시 도전하면 이 라운드만 새로 시작합니다. 최고 점수는 유지됩니다.</p>');
+      (pass ? '' : '<p class="action-note">다시 도전하면 이 날짜만 새로 시작합니다. 최고 점수는 유지됩니다.</p>');
 
     if (!pass) {
       document.getElementById('retry').addEventListener('click', function () { renderPlay(job.id, ri); });
     }
     document.getElementById('next').addEventListener('click', function () {
-      if (ri < 2) renderPlay(job.id, ri + 1);
+      if (ri < job.rounds.length - 1) renderPlay(job.id, ri + 1);
       else renderReport(job.id);
     });
     feedback.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -715,8 +830,9 @@
     cur = null;
     var job = jobById(jobId);
     var j = js(jobId);
-    var scores = j.best.map(function (b) { return b == null ? 0 : b; });
-    var avg = Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / 3 * 100);
+    var N = job.rounds.length;
+    var scores = j.best.slice(0, N).map(function (b) { return b == null ? 0 : b; });
+    var avg = Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / N * 100);
     var done = doneCount(job);
 
     var skills = {};
@@ -768,21 +884,21 @@
           '<h1>직무 적응력 리포트</h1>' +
           '<p>' + esc(job.intro) + '</p>' +
           '<div class="report-score"><div><strong>' + avg + '</strong><span>적응력 점수</span></div>' +
-          '<div><strong>' + done + '/3</strong><span>라운드 통과</span></div>' +
+          '<div><strong>' + done + '/' + N + '</strong><span>일차 통과</span></div>' +
           '<div><strong>' + j.attempts.reduce(function (a, b) { return a + b; }, 0) + '</strong><span>총 시도</span></div></div>' +
         '</header>' +
         '<div class="report-grid">' +
-          '<div class="panel"><h2>강점 역량</h2>' + skillHtml(strong, 'strong', '아직 두드러진 강점이 잡히지 않았습니다. 라운드를 다시 도전해 점수를 올려 보세요.') + '</div>' +
+          '<div class="panel"><h2>강점 역량</h2>' + skillHtml(strong, 'strong', '아직 두드러진 강점이 잡히지 않았습니다. 날짜를 다시 도전해 점수를 올려 보세요.') + '</div>' +
           '<div class="panel"><h2>보완 역량</h2>' + skillHtml(weak, 'weak', '지금은 보완이 필요한 역량이 뚜렷하지 않습니다. 다른 직무로 범위를 넓혀 보세요.') + '</div>' +
         '</div>' +
-        '<div class="panel"><h2>라운드별 결과</h2><ul class="round-list">' + roundsHtml + '</ul>' +
-          '<p class="panel-note">틀린 라운드는 다시 도전할 수 있습니다. 최고 점수는 유지됩니다.</p></div>' +
+        '<div class="panel"><h2>일차별 결과</h2><ul class="round-list">' + roundsHtml + '</ul>' +
+          '<p class="panel-note">틀린 날짜는 다시 도전할 수 있습니다. 최고 점수는 유지됩니다.</p></div>' +
         '<div class="panel checklist"><h2>첫 출근 체크리스트</h2>' +
           '<p class="panel-note">출근 첫날 이 네 가지를 확인하면, 모르는 채로 일하는 시간이 크게 줄어듭니다.</p>' +
           '<ul>' + checkHtml + '</ul>' +
           '<p class="save-note">체크 상태는 이 기기에 저장됩니다.</p></div>' +
         '<div class="actions end"><button class="btn primary" id="home">직무 목록으로</button>' +
-        '<button class="btn ghost" id="again">첫 라운드부터 복습</button></div>' +
+        '<button class="btn ghost" id="again">1일차부터 복습</button></div>' +
         '<p class="disclaimer">이 리포트는 학습 참고용입니다. 실제 채용·인사 평가를 대체하지 않습니다.</p>' +
       '</section>';
 
@@ -826,7 +942,8 @@
       var tgt = document.getElementById('th-' + focusId);
       if (tgt) { tgt.classList.add('hl'); tgt.scrollIntoView({ block: 'center' }); }
     } else {
-      modalBody.scrollTop = 0;
+      var scroller = modal.querySelector('.modal-body');
+      if (scroller) scroller.scrollTop = 0;
     }
   }
   function closeTheory() {
