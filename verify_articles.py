@@ -96,7 +96,7 @@ with sync_playwright() as pw:
 
     # 리포트 → 아티클
     m.goto(URL); m.wait_for_timeout(200)
-    m.evaluate("localStorage.setItem('pre-ojt-v2', JSON.stringify({v:2,jobs:{finance:{best:[0.8,0.8,0.8,0.8,0.8],attempts:[1,1,1,1,1],checks:[1]}}}))")
+    m.evaluate("localStorage.setItem('pre-ojt-v3', JSON.stringify({v:3,jobs:{finance:{best:[0.8,0.8,0.8,0.8,0.8,0.8],attempts:[1,1,1,1,1,1],checks:[1]}}}))")
     m.reload(); m.wait_for_timeout(300)
     m.locator(".job-card[data-job='finance']").click(); m.wait_for_timeout(350)
     if m.locator('.report').count() != 1:

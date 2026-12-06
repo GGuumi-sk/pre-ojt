@@ -206,7 +206,7 @@
     jobId = jobId || null;
     kind = kind || null;
     track('article_hub_view', { job_id: jobId || 'all', kind: kind || 'all' });
-    setTitle('실무 아티클 33편 · PRE-OJT');
+    setTitle('실무 아티클 ' + ARTS.length + '편 · PRE-OJT');
 
     var list = ARTS.filter(function (a) {
       return (!jobId || a.job === jobId) && (!kind || a.kind === kind);
@@ -244,7 +244,7 @@
           '<div class="arts-stats"><div><strong>' + JOBS.length + '</strong><span>직무</span></div>' +
             '<div><strong>' + ARTS.length + '</strong><span>아티클</span></div>' +
             '<div><strong>3</strong><span>종류</span></div>' +
-            '<div><strong>2~4분</strong><span>한 편</span></div></div>' +
+            '<div><strong>2~3분</strong><span>한 편</span></div></div>' +
         '</header>' +
         '<div class="art-filters">' +
           '<p class="filter-label">직무로 고르기</p><div class="chip-row">' + jobChips + '</div>' +
@@ -314,10 +314,10 @@
         '<div class="art-body">' + body +
           '<aside class="art-memo"><span>현장 메모 · 한 줄</span><p>' + esc(a.memo) + '</p></aside>' +
         '</div>' +
-        (job ? '<div class="art-cta"><div><b>' + job.icon + ' ' + esc(job.name) + ' 6일차까지 미션</b><p>읽은 내용을 실제 업무 화면에서 직접 판단하고, 6일차에서 직접 써 보세요.</p></div>' +
+        (job ? '<div class="art-cta"><div><b>' + job.icon + ' ' + esc(job.name) + ' 6일 과정 미션</b><p>읽은 내용을 실제 업무 화면에서 판단하고, 6일차에서는 직접 써 보세요.</p></div>' +
           '<button class="btn primary" id="art-play">미션 해 보기 →</button></div>' : '') +
         (otherHtml ? '<section class="art-more"><h2>' + esc(job ? job.name : '이 직무') + '의 다른 아티클</h2>' + otherHtml + '</section>' : '') +
-        '<div class="arts-foot"><button class="btn ghost" id="art-all">실무 아티클 33편 전체 보기</button></div>' +
+        '<div class="arts-foot"><button class="btn ghost" id="art-all">실무 아티클 ' + ARTS.length + '편 전체 보기</button></div>' +
         '<p class="disclaimer">이 아티클은 일반적인 실무 경험을 정리한 학습 자료입니다. 회사·기관마다 규정과 절차가 다르므로, 입사 후에는 반드시 사내 규정과 작업표준을 확인하세요.</p>' +
       '</section>';
 
@@ -349,7 +349,7 @@
       var j = js(job.id), done = doneCount(job), sc = jobScore(job);
       var dots = j.best.slice(0, job.rounds.length).map(function (b, i) {
         var cls = b == null ? '' : (b >= PASS ? 'ok' : 'no');
-        return '<span class="pip ' + cls + '" title="' + (i + 1) + '일차"></span>';
+        return '<span class="pip ' + cls + '" title="' + ((i + 1) === WS_DAY ? '워크숍' : (i + 1) + '일차') + '"></span>';
       }).join('');
       var btn = done === job.rounds.length ? '리포트·복습' : (done > 0 || j.best.some(function (b) { return b != null; }) ? '이어서 하기' : '시작하기');
       return '<article class="job-card" data-job="' + job.id + '" style="--jc:' + job.color + '">' +
@@ -365,7 +365,7 @@
         '</div>' +
         '<div class="job-art"><button class="art-mini" data-arts="' + job.id + '" title="' + esc(job.name) + ' 실무 아티클">' +
           '<span>📝 실무 아티클 ' + (A_BY_JOB[job.id] || []).length + '편</span><i>읽기 →</i></button></div>' +
-        '<div class="job-ws"><span>🎯</span> 6일차 실전 워크숍 — 예시를 분해하고 직접 씁니다</div>' +
+        '<div class="job-ws"><span>🎯</span> ' + WS_DAY + '일차 실전 워크숍 — 예시를 분해하고 직접 씁니다</div>' +
         '<div class="job-foot"><div class="pips">' + dots + '<span class="pip-label">' + done + '/' + job.rounds.length + ' 라운드</span></div>' +
         '<span class="job-btn">' + btn + ' →</span></div>' +
         '</article>';
@@ -405,7 +405,7 @@
         '</div>' +
       '</section>' +
       '<section class="jobs wrap" id="jobs">' +
-        '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 6일차 과정 — 5일차 판단 훈련 + 6일차 실전 워크숍. 점수는 이 기기에 저장되고, 틀린 날짜는 다시 도전할 수 있습니다.</p></div>' +
+        '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 6일 과정 — 5일간 판단 훈련 + 마지막 날 실전 워크숍. 점수는 이 기기에 저장되고, 틀린 일차는 다시 도전할 수 있습니다.</p></div>' +
         '<div class="job-grid">' + cards + '</div>' +
       '</section>';
 
@@ -673,7 +673,7 @@
           return '<tr class="pick" data-row="' + r.id + '" tabindex="0" role="button">' +
             r.cells.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>';
         }).join('') + '</tbody></table></div>' +
-        '<p class="pick-note" id="pick-note">표의 단계를 눌러 병목을 고르세요.</p>';
+        '<p class="pick-note" id="pick-note">표에서 해당하는 행을 눌러 고르세요.</p>';
       Array.prototype.forEach.call(stage.querySelectorAll('.pick'), function (tr) {
         function choose() {
           if (cur.locked) return;
@@ -915,7 +915,7 @@
       case 'hasAny': return '‘' + (c.value || []).slice(0, 3).join(' · ') + '’ 중 하나가 들어가야 합니다.';
       case 'noneOf': return '빼야 할 표현: ' + (c.value || []).slice(0, 4).join(', ');
       case 'hasNumber': return '숫자를 하나 넣어 보세요. 숫자는 기억에 남고 신뢰를 만듭니다.';
-      case 'regex': return '날짜(예: ' + fillDates('{MD}') + ')나 요일을 숫자로 넣어 보세요.';
+      case 'regex': return '날짜(예: ' + fillDates('{MD}') + ')나 요일을 넣어 보세요.';
       case 'sentenceMax': return '문장을 짧게 끊어 보세요. 한 문장에 한 가지 일만.';
       case 'firstSentenceMax': return '첫 문장을 ' + c.n + '자 이내로 줄이세요. 결론부터.';
       case 'qmark': return '물음표로 묻는 문장이 필요합니다.';
@@ -927,6 +927,10 @@
   function wsRulePass(r, b) {
     if (r.kind === 'exactlyOne') {
       return r.fields.filter(function (f) { return b[f] === r.value; }).length === 1;
+    }
+    if (r.kind === 'noneOf') {
+      var t = String(b[r.field] || '').toLowerCase();
+      return t.trim().length > 0 && !(r.value || []).some(function (v) { return t.indexOf(String(v).toLowerCase()) > -1; });
     }
     return false;
   }
@@ -1290,8 +1294,7 @@
       var row = p.rows.filter(function (r) { return r.id === answer.row; })[0];
       var rightRow = p.rows.filter(function (r) { return r.ok; })[0];
       var okRow = !!(row && row.ok);
-      details.push({ ok: okRow, label: '선택: ' + (row ? row.cells.join(' · ') : '없음'), note: (okRow ? '' : '병목은 “구매 완료” 단계입니다. ') + (row ? row.why : '') });
-      if (!okRow) details.push({ ok: true, label: '정답 해설', note: rightRow.why });
+      details.push({ ok: okRow, label: '선택: ' + (row ? row.cells.join(' · ') : '없음'), note: okRow ? row.why : '가장 먼저 볼 후보: ' + rightRow.cells[0] + ' — ' + rightRow.why + (row && row.why ? ' / 고른 후보: ' + row.why : '') });
       score = okRow ? 1 : 0;
     }
 
@@ -1418,7 +1421,13 @@
         it.options.forEach(function (o) { var on = !!picked2[o.id]; if (o.correct && on) got++; if (!o.correct && on) wrong++; });
         var sc2 = Math.max(0, (got - wrong * 0.5) / rights.length);
         sum += sc2;
-        details.push({ ok: sc2 >= 1, label: it.label + ' (고른 항목 ' + got + '/' + rights.length + ')', note: (wrong ? '해당 없음 ' + wrong + '개를 고랐습니다. ' : '') + '필요한 항목: ' + rights.map(function (o) { return o.label; }).join(' / ') });
+        var missed = rights.filter(function (o) { return !picked2[o.id]; });
+        var wrongOpts = it.options.filter(function (o) { return !o.correct && picked2[o.id]; });
+        var noteParts = [];
+        if (wrongOpts.length) noteParts.push('해당 없음: ' + wrongOpts.map(function (o) { return o.label + (o.why ? ' — ' + o.why : ''); }).join(' / '));
+        if (missed.length) noteParts.push('빠진 항목: ' + missed.map(function (o) { return o.label + (o.why ? ' — ' + o.why : ''); }).join(' / '));
+        if (!noteParts.length) noteParts.push('필요한 항목을 모두 골랐습니다.');
+        details.push({ ok: sc2 >= 1, label: it.label + ' (고른 항목 ' + got + '/' + rights.length + ')', note: noteParts.join(' ') });
       }
     });
     (p.rules || []).forEach(function (r) {
@@ -1475,7 +1484,7 @@
       return '<li class="' + (d.ok ? 'good' : 'bad') + '"><span class="mark">' + (d.ok ? '✓' : '✗') + '</span><div><b>' + esc(d.label) + '</b><p>' + esc(d.note) + '</p></div></li>';
     }).join('');
 
-    var nextLabel = ri < job.rounds.length - 1 ? '다음 날짜 →' : '직무 적응력 리포트 →';
+    var nextLabel = ri < job.rounds.length - 1 ? '다음 일차 →' : '직무 적응력 리포트 →';
     if (ri + 1 === WS_DAY) nextLabel = '직무 적응력 리포트 →';
     var coach = m.coach;
     var isWs = (m.type === 'decompose_write' || m.type === 'builder_lab');
@@ -1494,11 +1503,11 @@
         '<div class="result-text"><p class="res-kicker">' + (pass ? '통과' : '조금 더 다듬으면 됩니다') + '</p>' +
         '<h3>' + (pass ? '핵심 판단을 잡았습니다.' : '틀린 지점이 가장 좋은 교재입니다.') + '</h3>' +
         '<p>' + sumLine +
-        (pass ? '이 감각을 다음 날짜에 그대로 써 보세요.' : '아래 해설을 읽고 “현장 공식”을 기억한 뒤 다시 도전해 보세요.') + '</p></div>' +
+        (pass ? '이 감각을 다음 일차에 그대로 써 보세요.' : '아래 해설을 읽고 “현장 공식”을 기억한 뒤 다시 도전해 보세요.') + '</p></div>' +
       '</div>' +
       '<div class="coach">' +
         '<div class="coach-head"><span>👤</span><div><b>선배의 1분 코칭</b><small>왜 이 판단이 실무에서 중요한가</small></div></div>' +
-        '<dl><div><dt>잘한 점</dt><dd>' + esc(coach.good) + '</dd></div>' +
+        '<dl><div><dt>' + (pass ? '잘한 점' : '정답 요약') + '</dt><dd>' + esc(coach.good) + '</dd></div>' +
         '<div><dt>실무에서 왜 중요한가</dt><dd>' + esc(coach.why) + '</dd></div>' +
         '<div><dt>적용된 원리</dt><dd>' + esc(coach.theory) + '</dd></div></dl>' +
       '</div>' +
@@ -1509,7 +1518,7 @@
         (pass ? '' : '<button class="btn primary" id="retry">다시 도전</button>') +
         '<button class="btn ' + (pass ? 'primary' : 'ghost') + '" id="next">' + nextLabel + '</button>' +
       '</div>' +
-      (pass ? '' : '<p class="action-note">다시 도전하면 이 날짜만 새로 시작합니다. 최고 점수는 유지됩니다.</p>');
+      (pass ? '' : '<p class="action-note">다시 도전하면 이 일차만 새로 시작합니다. 최고 점수는 유지됩니다.</p>');
 
     if (!pass) {
       document.getElementById('retry').addEventListener('click', function () { renderPlay(job.id, ri); });
@@ -1594,17 +1603,17 @@
           '<div><strong>' + j.attempts.reduce(function (a, b) { return a + b; }, 0) + '</strong><span>총 시도</span></div></div>' +
         '</header>' +
         '<div class="report-grid">' +
-          '<div class="panel"><h2>강점 역량</h2>' + skillHtml(strong, 'strong', '아직 두드러진 강점이 잡히지 않았습니다. 날짜를 다시 도전해 점수를 올려 보세요.') + '</div>' +
+          '<div class="panel"><h2>강점 역량</h2>' + skillHtml(strong, 'strong', '아직 두드러진 강점이 잡히지 않았습니다. 일차를 다시 도전해 점수를 올려 보세요.') + '</div>' +
           '<div class="panel"><h2>보완 역량</h2>' + skillHtml(weak, 'weak', '지금은 보완이 필요한 역량이 뚜렷하지 않습니다. 다른 직무로 범위를 넓혀 보세요.') + '</div>' +
         '</div>' +
         '<div class="panel"><h2>일차별 결과</h2><ul class="round-list">' + roundsHtml + '</ul>' +
-          '<p class="panel-note">틀린 날짜는 다시 도전할 수 있습니다. 최고 점수는 유지됩니다.</p></div>' +
+          '<p class="panel-note">틀린 일차는 다시 도전할 수 있습니다. 최고 점수는 유지됩니다.</p></div>' +
         '<div class="panel checklist"><h2>첫 출근 체크리스트</h2>' +
           '<p class="panel-note">출근 첫날 이 네 가지를 확인하면, 모르는 채로 일하는 시간이 크게 줄어듭니다.</p>' +
           '<ul>' + checkHtml + '</ul>' +
           '<p class="save-note">체크 상태는 이 기기에 저장됩니다.</p></div>' +
         '<div class="panel art-panel"><h2>이 직무 실무 아티클 ' + (A_BY_JOB[job.id] || []).length + '편</h2>' +
-          '<p class="panel-note">미션에서 마주친 판단을 글로 한 번 더 정리해 보세요. 읽고 나면 다음 날짜를 다시 도전할 때 동기가 더 분명해집니다.</p>' +
+          '<p class="panel-note">미션에서 마주친 판단을 글로 한 번 더 정리해 보세요. 읽고 나면 다음 일차를 다시 도전할 때 동기가 더 분명해집니다.</p>' +
           '<ul class="art-links">' + artLinksHtml + '</ul></div>' +
         '<div class="actions end"><button class="btn primary" id="home">직무 목록으로</button>' +
         '<button class="btn ghost" id="again">1일차부터 복습</button></div>' +
@@ -1639,8 +1648,8 @@
       (groups[t.group] = groups[t.group] || []).push(t);
     });
     var html = Object.keys(groups).map(function (g) {
-      return '<h3 class="th-group">' + esc(g) + '</h3><div class="th-grid">' + groups[g].map(function (t, i) {
-        return '<article class="th-card" id="th-' + t.id + '"><div class="th-top"><span class="th-num">' + (i + 1) + '</span>' +
+      return '<h3 class="th-group">' + esc(g) + '</h3><div class="th-grid">' + groups[g].map(function (t) {
+        return '<article class="th-card" id="th-' + t.id + '"><div class="th-top"><span class="th-num">' + (THEORIES.indexOf(t) + 1) + '</span>' +
           '<div><h4>' + esc(t.name) + '</h4><small>' + esc(t.en) + '</small></div></div>' +
           '<p class="th-line">' + esc(t.line) + '</p>' +
           '<p class="th-body">' + esc(t.body) + '</p>' +
@@ -1676,7 +1685,7 @@
     var resetAll = document.getElementById('reset-all');
     if (resetAll) resetAll.addEventListener('click', function () {
       if (confirm('이 기기에 저장된 모든 직무 기록을 지울까요? 되돌릴 수 없습니다.')) {
-        S = { v: 2, jobs: {} };
+        S = { v: 3, jobs: {} };
         save();
         renderHome();
       }

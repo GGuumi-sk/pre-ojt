@@ -121,18 +121,27 @@ python3 -m http.server 8000
 
 `triage` · `choice` · `multi` · `order` · `calc` · `match` · `hotspot` · `timed` · `pickrow` · `dialog`
 
+6일차 실전 워크숍은 두 엔진을 씁니다. `decompose_write`(예시 분해 → 직접 작성) · `builder_lab`(항목·수치 조립 → 자동 진단).
+
 ## 검증
 
-`test_walk.py` — Playwright로 모바일(390×844)·데스크톱(1280×800)에서 55개 미션을 모두 정답 플레이해
+`test_walk.py` — Playwright로 모바일(390×844)·데스크톱(1280×800)에서 1~5일차 55개 판단 미션을 모두 정답 플레이해
 코칭·리포트·저장·오답 재도전·동적 날짜 배지·localStorage 마이그레이션·콘솔 에러 0건·가로 넘침 0px을 확인합니다.
 
-```bash
-LD_LIBRARY_PATH=/workspace/.cache/chromedeps/lib python3 test_walk.py
-LD_LIBRARY_PATH=/workspace/.cache/chromedeps/lib python3 verify_articles.py
-```
+`test_workshop.py` — 11개 직무의 6일차 실전 워크숍을 정답으로 완주해 분해·자동 점검·미리보기·100점 통과를 확인합니다.
+
+`verify_missions.py` — 55개 판단 미션을 하나씩 열어 데이터의 정답으로 100점이 나오는지, 날짜 토큰이 남지 않는지 확인합니다.
 
 `verify_articles.py` — 33편 전체를 모바일에서 열어 제목·섹션 수·현장 메모·넘침을 확인하고,
 직무/종류 필터, 리포트 연결, `article_view` 이벤트, 데스크톱 1280 레이아웃까지 검사합니다.
+
+```bash
+LD_LIBRARY_PATH=/workspace/.cache/chromedeps/lib:/workspace/_work/mlibs/root/usr/lib/x86_64-linux-gnu python3 test_walk.py
+LD_LIBRARY_PATH=/workspace/.cache/chromedeps/lib:/workspace/_work/mlibs/root/usr/lib/x86_64-linux-gnu python3 test_workshop.py
+LD_LIBRARY_PATH=/workspace/.cache/chromedeps/lib:/workspace/_work/mlibs/root/usr/lib/x86_64-linux-gnu python3 verify_missions.py
+LD_LIBRARY_PATH=/workspace/.cache/chromedeps/lib:/workspace/_work/mlibs/root/usr/lib/x86_64-linux-gnu python3 verify_articles.py
+LD_LIBRARY_PATH=/workspace/.cache/chromedeps/lib:/workspace/_work/mlibs/root/usr/lib/x86_64-linux-gnu python3 test_regress.py
+```
 
 ## 안내
 
