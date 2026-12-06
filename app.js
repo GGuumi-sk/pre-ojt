@@ -52,6 +52,13 @@
   var modal = document.getElementById('theory-modal');
   var modalBody = document.getElementById('theory-body');
 
+  /* ───────── analytics (실패해도 동작에 영향 없음) ───────── */
+  function track(name, params) {
+    try {
+      if (typeof gtag === 'function') gtag('event', name, params || {});
+    } catch (e) { /* 측정 실패가 게임 동작을 막지 않게 */ }
+  }
+
   /* ───────── state ───────── */
   function load() {
     var o = null;
@@ -211,6 +218,7 @@
     var job = jobById(jobId);
     if (!job) return renderHome();
     if (doneCount(job) === job.rounds.length) return renderReport(jobId);
+    track('job_start', { job_id: job.id, job_name: job.name });
     var j = js(jobId), next = 0;
     for (var i = 0; i < job.rounds.length; i++) {
       if (j.best[i] == null || j.best[i] < PASS) { next = i; break; }
@@ -775,6 +783,11 @@
     if (j.best[ri] == null || res.score > j.best[ri]) j.best[ri] = res.score;
     save();
 
+    track('mission_complete', {
+      job_id: job.id, job_name: job.name, day: ri + 1,
+      score: pct, passed: pass, attempt: j.attempts[ri]
+    });
+
     Array.prototype.forEach.call(document.querySelectorAll('.bucket-btn,.option,select,.hz,.chip-btn,#calc-input,[data-judge],.dlg-choice'), function (n) {
       n.disabled = true;
       n.classList.add('locked');
@@ -829,6 +842,7 @@
     clearTimers();
     cur = null;
     var job = jobById(jobId);
+    if (job) track('report_view', { job_id: job.id, job_name: job.name });
     var j = js(jobId);
     var N = job.rounds.length;
     var scores = j.best.slice(0, N).map(function (b) { return b == null ? 0 : b; });
