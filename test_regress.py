@@ -1,7 +1,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-URL = 'file:///workspace/work/pre_ojt/index.html'
+import os
+URL = os.environ.get('OJT_URL', 'file:///workspace/work/pre_ojt/index.html')
 JOBS = ['office','sales','production','technical','rnd','marketing','logistics','service','finance','public','education']
 errs, fail = [], []
 def ck(n, ok, x=''):

@@ -10,7 +10,7 @@ def fd(v):
         return {'M': str(d.month), 'D': str(d.day), 'MD': '%d/%d' % (d.month, d.day)}[tok]
     return re.sub(r'\{(M|D|MD)([+-]\d+)?\}', rep, v)
 
-URL = 'file:///workspace/work/pre_ojt/index.html'
+URL = os.environ.get('OJT_URL', 'file:///workspace/work/pre_ojt/index.html')
 errs = []
 fail = []
 

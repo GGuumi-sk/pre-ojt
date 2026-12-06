@@ -1377,7 +1377,7 @@
         details.push({
           ok: good,
           label: '분해 — ' + (picked ? '“' + picked.label + '”' : '미선택'),
-          note: (good ? '역할을 정확히 잡았습니다. ' : '이 문장은 “‘' + right.label + '” 역할입니다. ') + '“' + s.text.slice(0, 46) + (s.text.length > 46 ? '…' : '') + '”'
+          note: (good ? '역할을 정확히 잡았습니다. ' : '이 문장은 “' + right.label + '” 역할입니다. ') + '“' + s.text.slice(0, 46) + (s.text.length > 46 ? '…' : '') + '”'
         });
       });
       var okc = 0;
