@@ -185,12 +185,7 @@
       '<section class="jobs wrap" id="jobs">' +
         '<div class="sec-head"><h2>직무를 고르세요</h2><p>직무마다 5일차 과정. 점수는 이 기기에 저장되고, 틀린 날짜는 다시 도전할 수 있습니다.</p></div>' +
         '<div class="job-grid">' + cards + '</div>' +
-      '</section>' +
-      '<footer class="foot wrap">' +
-        '<p><b>PRE-OJT</b> — 입사 후 실제 OJT(직장 내 교육)에 들어가기 전, 업무 환경을 미리 겪어 보는 온라인 직무 시뮬레이션입니다. 학술·실무 분류로는 Off‑JT(직장 밖 훈련) · RJP(현실적 직무 안내, Realistic Job Preview)에 해당합니다. 교육용 시뮬레이션이므로 실제 기관·회사의 규정과 기준은 다를 수 있고, 입사 후에는 반드시 사내 규정과 작업표준을 확인하세요.</p>' +
-        '<div class="foot-row"><span>상황학습 · 인지적 도제 · 경험학습 · 인지부하 · KSAO/SJT · 행동경제학 · 인간공학 · 의사결정론</span>' +
-        '<span class="foot-links"><button class="link" data-open-theory>이론 가이드</button><button class="link danger" id="reset-all">내 기록 초기화</button></span></div>' +
-      '</footer>';
+      '</section>';
 
     document.getElementById('cta-start').addEventListener('click', function () {
       document.getElementById('jobs').scrollIntoView({ behavior: 'smooth' });
@@ -203,13 +198,6 @@
     });
     Array.prototype.forEach.call(main.querySelectorAll('[data-open-theory]'), function (b) {
       b.addEventListener('click', function () { openTheory(); });
-    });
-    document.getElementById('reset-all').addEventListener('click', function () {
-      if (confirm('이 기기에 저장된 모든 직무 기록을 지울까요? 되돌릴 수 없습니다.')) {
-        S = { v: 2, jobs: {} };
-        save();
-        renderHome();
-      }
     });
   }
 
@@ -975,6 +963,14 @@
     });
     var logo = document.getElementById('logo');
     if (logo) logo.addEventListener('click', function (e) { e.preventDefault(); renderHome(); });
+    var resetAll = document.getElementById('reset-all');
+    if (resetAll) resetAll.addEventListener('click', function () {
+      if (confirm('이 기기에 저장된 모든 직무 기록을 지울까요? 되돌릴 수 없습니다.')) {
+        S = { v: 2, jobs: {} };
+        save();
+        renderHome();
+      }
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !modal.hidden) closeTheory();
     });
