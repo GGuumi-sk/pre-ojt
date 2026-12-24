@@ -921,3 +921,26 @@ textarea.ws-input{resize:vertical;min-height:52px}
   .ws-legend{gap:5px}
   .ws-lg{font-size:10px}
 }
+
+/* ── 홈 화면에 추가 안내 배너 ── */
+.ahb{display:flex;flex-direction:column;gap:8px;margin:22px 0 0;max-width:620px;padding:13px 15px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);word-break:keep-all}
+.ahb[hidden]{display:none}
+.ahb-top{display:flex;align-items:center;gap:11px}
+.ahb-ico{flex:0 0 auto;width:40px;height:40px;border-radius:11px;overflow:hidden;border:1px solid var(--line);background:var(--navy)}
+.ahb-ico img{display:block;width:100%;height:100%}
+.ahb-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.35}
+.ahb-txt b{font-size:14px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.ahb-txt small{font-size:11.5px;color:var(--muted)}
+.ahb-x{flex:0 0 auto;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1}
+.ahb-x:hover{color:var(--ink);border-color:var(--line-2)}
+.ahb-steps{font-size:12.5px;line-height:1.7;color:var(--muted);background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:8px 10px}
+.ahb-steps b{color:var(--ink);font-weight:800}
+.ahb-share{display:inline-grid;place-items:center;width:17px;height:17px;vertical-align:-3px;margin:0 2px;border-radius:5px;background:#fff;border:1px solid var(--line-2);font-size:10px;font-weight:900;line-height:1;color:var(--cobalt)}
+.ahb-alt{font-size:10px;font-weight:600;color:var(--muted-2);margin:0 1px;white-space:nowrap}
+.ahb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ahb-go{flex:1 1 auto;padding:9px 13px;border:0;border-radius:10px;background:var(--navy);color:#fff;font-size:13.5px;font-weight:800;box-shadow:0 8px 20px -12px rgba(11,31,68,.9)}
+.ahb-go[hidden]{display:none}
+.ahb-dismiss{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);margin-left:auto}
+.ahb-dismiss button{border:0;background:none;font-size:11px;font-weight:700;color:var(--muted);padding:3px 4px;border-radius:6px;text-decoration:underline;text-underline-offset:2px}
+.ahb-dismiss button:hover{color:var(--navy)}
+@media (max-width:720px){ .ahb{margin-top:20px;padding:12px 13px} }

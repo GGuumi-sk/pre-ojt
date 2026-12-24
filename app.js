@@ -380,6 +380,18 @@
           '<p class="hero-note">입사 후 실제 <b>OJT(직장 내 교육)</b>에 들어가기 전, 미리 겪어 보는 온라인 직무 시뮬레이션입니다. 학술·실무 분류로는 <b>Off‑JT</b>(직장 밖 훈련)와 <b>RJP</b>(현실적 직무 안내)에 해당합니다.</p>' +
           '<div class="hero-cta"><button class="btn primary" id="cta-start">직무 고르기</button>' +
           '<button class="btn ghost" data-open-theory>이론 가이드 보기</button></div>' +
+          '<section class="ahb" id="ahbBanner" aria-label="홈 화면에 추가 안내" hidden>' +
+            '<div class="ahb-top">' +
+              '<span class="ahb-ico" aria-hidden="true"><img src="icons/apple-touch-icon.png" alt="" width="40" height="40"></span>' +
+              '<div class="ahb-txt"><b id="ahbTitle">PRE·OJT를 홈 화면에 두기</b><small id="ahbSub">주소를 찾지 않고 한 번에 열기</small></div>' +
+              '<button class="ahb-x" id="ahbClose" type="button" aria-label="오늘은 안 볼게요" title="오늘은 안 볼게요">✕</button>' +
+            '</div>' +
+            '<div class="ahb-steps" id="ahbSteps"></div>' +
+            '<div class="ahb-actions">' +
+              '<button class="ahb-go" id="ahbGo" type="button" hidden>홈 화면에 추가</button>' +
+              '<div class="ahb-dismiss"><button type="button" id="ahbToday">오늘은 그만 보기</button><span aria-hidden="true">·</span><button type="button" id="ahbNever">다시 보지 않기</button></div>' +
+            '</div>' +
+          '</section>' +
           '<div class="hero-stats">' +
             '<div><strong>11</strong><span>직무</span></div>' +
             '<div><strong>' + TOTAL + '</strong><span>실전 미션</span></div>' +
@@ -430,6 +442,7 @@
     Array.prototype.forEach.call(main.querySelectorAll('[data-open-theory]'), function (b) {
       b.addEventListener('click', function () { openTheory(); });
     });
+    if (window.AHBInit) window.AHBInit();
   }
 
   /* ───────── job / round ───────── */
