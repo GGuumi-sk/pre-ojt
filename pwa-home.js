@@ -12,7 +12,7 @@
     today: '오늘은 그만 보기',
     never: '다시 보지 않기',
     go: '홈 화면에 추가',
-    ios: 'Safari 아래 <b>공유</b> 버튼 <span class="ahb-share" aria-hidden="true">↑</span> → <b>‘홈 화면에 추가’</b> → <b>‘추가’</b>를 누르면 돼요.',
+    ios: 'Safari <b>공유</b> 버튼 <span class="ahb-share" aria-hidden="true">↑</span>(안 보이면 주소창 옆 <b>≡</b>·<b>•••</b> → <b>공유</b>) → <b>더 보기</b> → <b>‘홈 화면에 추가’</b> → <b>‘추가’</b>를 누르면 돼요.',
     androidPrompt: '아래 버튼을 누르면 폰 바탕에 PRE·OJT 아이콘이 생겨요.',
     androidManual: 'Chrome 오른쪽 위 <b>⋮</b> 메뉴 → <b>‘홈 화면에 추가’</b><span class="ahb-alt">(기기에 따라 ‘앱 설치’)</span>를 누르면 돼요.',
     desktop: '주소창 오른쪽 <b>아이콘</b> 또는 브라우저 메뉴 → <b>‘홈 화면에 추가’</b>를 누르면 돼요.'
